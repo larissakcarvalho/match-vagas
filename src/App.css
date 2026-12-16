@@ -1115,6 +1115,137 @@ a:focus-visible {
   outline-offset: 3px;
 }
 
+.profile-section {
+  margin-bottom: 54px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 4px 18px #25294606;
+}
+
+.profile-section .section-heading {
+  margin-bottom: 18px;
+}
+
+.profile-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 13px;
+}
+
+.profile-save {
+  min-height: 40px;
+}
+
+.profile-skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-skill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px 5px 10px;
+  border-radius: 99px;
+  background: #f1ecf8;
+  color: #65559b;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.profile-skill-remove {
+  display: inline-grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.profile-skill-remove:hover {
+  background: #e2d9f3;
+}
+
+.profile-skill-remove .icon {
+  width: 11px;
+  height: 11px;
+}
+
+.profile-message {
+  margin: 14px 0 0;
+  color: #4d8d6a;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.match-summary {
+  margin-top: 13px;
+}
+
+.match-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 25px;
+  margin: 0;
+  padding: 0 9px;
+  border-radius: 7px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.match-high {
+  color: #35704f;
+  background: #e2f2e7;
+}
+
+.match-medium {
+  color: #96600f;
+  background: #fbf0d9;
+}
+
+.match-low,
+.match-unknown {
+  color: #77788a;
+  background: #f0f0f3;
+}
+
+.match-unknown {
+  margin-top: 13px;
+  font-weight: 620;
+}
+
+.match-details {
+  margin: 7px 0 0;
+  color: #6f7080;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.match-details strong {
+  color: #55576d;
+}
+
+@media (max-width: 760px) {
+  .profile-form {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-save {
+    justify-content: center;
+  }
+}
+
 @media (max-width: 760px) {
   .app-shell {
     width: min(100% - 32px, 580px);

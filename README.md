@@ -11,6 +11,7 @@ Um painel simples para organizar candidaturas e acompanhar processos seletivos e
 - Busca por cargo, empresa ou conteúdo das anotações.
 - Filtros por etapa do processo seletivo.
 - Resumo de vagas salvas, processos ativos, entrevistas e ofertas.
+- Área "Meu perfil" com habilidades e cargos desejados: cada vaga da busca e cada candidatura salva mostram a compatibilidade com o perfil (pontuação de 0 a 100%, o que você já tem e o que falta). Vagas sem habilidades reconhecíveis aparecem como "sem dados para comparar", sem nota inventada.
 - Salvamento automático no navegador, sem conta ou servidor.
 - Layout responsivo e formulário acessível por teclado.
 
@@ -43,4 +44,4 @@ npm run build
 
 ## Privacidade dos dados
 
-As candidaturas são armazenadas no `localStorage` do navegador e não são enviadas a um servidor. Para Arbeitnow, Remote OK, Jobicy, RemoteJobs.org e We Work Remotely, o navegador baixa os feeds e compara cargo e localidade localmente. Para a Adzuna, o cargo e a localidade são enviados pelo backend à API oficial para buscar anúncios brasileiros; as credenciais ficam no backend. Os anúncios são vinculados às fontes originais, mas o app não verifica a legitimidade das empresas. Confira a vaga no canal oficial e nunca pague para participar de um processo seletivo.
+As candidaturas e o perfil (habilidades e cargos desejados) são armazenados no `localStorage` do navegador e não são enviados a um servidor. A compatibilidade de cada vaga é calculada localmente, comparando as habilidades reconhecidas no anúncio com as do perfil. Para Arbeitnow, Remote OK, Jobicy, RemoteJobs.org e We Work Remotely, o navegador baixa os feeds e compara cargo e localidade localmente. Para a Adzuna, o cargo e a localidade são enviados pelo backend à API oficial para buscar anúncios brasileiros; as credenciais ficam no backend. Os anúncios são vinculados às fontes originais, mas o app não verifica a legitimidade das empresas. Confira a vaga no canal oficial e nunca pague para participar de um processo seletivo.
