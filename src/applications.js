@@ -1,3 +1,8 @@
+import {
+  isValidResumeReference,
+  normalizeResumeReference,
+} from './resume.js'
+
 export const STORAGE_KEY = 'trilha-de-vagas.applications.v1'
 
 export const APPLICATION_STATUSES = [
@@ -23,6 +28,9 @@ function isValidApplication(application) {
     typeof application.appliedAt === 'string' &&
     typeof application.url === 'string' &&
     typeof application.notes === 'string' &&
+    // Currículo usado é opcional: candidaturas salvas antes da Fase 2
+    // não têm o campo e continuam válidas.
+    isValidResumeReference(application.resume) &&
     typeof application.createdAt === 'string' &&
     typeof application.updatedAt === 'string'
   )
@@ -56,6 +64,8 @@ export function createApplication(
     throw new Error('O link da vaga precisa começar com http:// ou https://.')
   }
 
+  const resume = normalizeResumeReference(fields.resume)
+
   return {
     id,
     title,
@@ -64,6 +74,7 @@ export function createApplication(
     appliedAt,
     url,
     notes,
+    ...(resume ? { resume } : {}),
     createdAt,
     updatedAt: now.toISOString(),
   }
@@ -78,6 +89,7 @@ export function filterApplications(applications, query = '', status = 'all') {
       application.title,
       application.company,
       application.notes,
+      application.resume?.name,
       APPLICATION_STATUSES.find((item) => item.id === application.status)?.label,
     ]
       .join(' ')

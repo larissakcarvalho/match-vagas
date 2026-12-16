@@ -15,7 +15,20 @@ import {
   saveProfile,
 } from './profile.js'
 import { matchJob } from './match.js'
-import { SKILLS } from './skills.js'
+import { extractPdfText } from './pdfText.js'
+import {
+  createResumeMeta,
+  createResumeReference,
+  formatFileSize,
+  MAX_RESUME_SIZE_BYTES,
+  suggestSkillsFromText,
+} from './resume.js'
+import {
+  deleteResumeFile,
+  loadResumeFile,
+  saveResumeFile,
+} from './resumeStorage.js'
+import { getSkillLabel, SKILLS } from './skills.js'
 import './App.css'
 
 const FILTERS = [
@@ -105,6 +118,12 @@ function Icon({ name }) {
       </>
     ),
     close: <path d="m6 6 12 12M18 6 6 18" />,
+    file: (
+      <>
+        <path d="M6 2h8l5 5v15H6z" />
+        <path d="M14 2v5h5M9 13h6M9 17h6" />
+      </>
+    ),
   }
 
   return (
@@ -287,6 +306,13 @@ function ApplicationCard({ application, match, onEdit, onDelete }) {
         {application.notes && (
           <p className="application-notes">{application.notes}</p>
         )}
+        {application.resume && (
+          <p className="application-resume">
+            <Icon name="file" />
+            Currículo usado: {application.resume.name} (anexado em{' '}
+            {formatDate(application.resume.attachedAt)})
+          </p>
+        )}
         <MatchBadge match={match} />
       </div>
       <div className="application-actions">
@@ -336,6 +362,13 @@ function App() {
     profile.desiredRoles.join(', '),
   )
   const [profileMessage, setProfileMessage] = useState('')
+  const [resume, setResume] = useState(null)
+  const [resumeMessage, setResumeMessage] = useState('')
+  const [resumeError, setResumeError] = useState('')
+  const [isReadingResume, setIsReadingResume] = useState(false)
+  const [skillSuggestions, setSkillSuggestions] = useState(null)
+  const [selectedSuggestions, setSelectedSuggestions] = useState([])
+  const [resumeText, setResumeText] = useState('')
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
@@ -350,6 +383,23 @@ function App() {
     if (isFormOpen && !dialog.open) dialog.showModal()
     if (!isFormOpen && dialog.open) dialog.close()
   }, [isFormOpen])
+
+  useEffect(() => {
+    let cancelled = false
+
+    loadResumeFile()
+      .then((stored) => {
+        if (!cancelled && stored) setResume(stored)
+      })
+      .catch(() => {
+        // Sem acesso ao IndexedDB o app continua funcionando; o erro
+        // aparece se a pessoa tentar anexar um currículo.
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const visibleApplications = useMemo(
     () =>
@@ -431,6 +481,115 @@ function App() {
     })
   }
 
+  function showSkillSuggestions(text) {
+    const suggestions = suggestSkillsFromText(text, profile.skills)
+    setSkillSuggestions(suggestions)
+    setSelectedSuggestions(suggestions)
+  }
+
+  async function handleResumeFileChange(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+
+    setResumeError('')
+    setResumeMessage('')
+    setSkillSuggestions(null)
+    setIsReadingResume(true)
+
+    try {
+      const meta = createResumeMeta(file)
+      await saveResumeFile(file, meta)
+      setResume({ meta, blob: file })
+      setResumeMessage(
+        `Currículo "${meta.name}" anexado. Ele fica guardado só neste navegador.`,
+      )
+
+      const text = await extractPdfText(await file.arrayBuffer())
+      if (!text) {
+        setResumeError(
+          'Currículo anexado, mas não consegui ler texto dele — pode ser um PDF escaneado (só imagem). Cole o texto do currículo abaixo para eu sugerir suas habilidades.',
+        )
+        return
+      }
+      showSkillSuggestions(text)
+    } catch (error) {
+      setResumeError(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível anexar o currículo.',
+      )
+    } finally {
+      setIsReadingResume(false)
+    }
+  }
+
+  function handleAnalyzeResumeText() {
+    setResumeError('')
+    setResumeMessage('')
+
+    if (!resumeText.trim()) {
+      setResumeError('Cole o texto do seu currículo para eu analisar.')
+      return
+    }
+
+    showSkillSuggestions(resumeText)
+  }
+
+  function handleToggleSuggestion(skillId) {
+    setSelectedSuggestions((current) =>
+      current.includes(skillId)
+        ? current.filter((item) => item !== skillId)
+        : [...current, skillId],
+    )
+  }
+
+  function handleConfirmSuggestions() {
+    if (selectedSuggestions.length > 0) {
+      applyProfile({
+        ...profile,
+        skills: [...profile.skills, ...selectedSuggestions],
+      })
+    }
+    setSkillSuggestions(null)
+    setSelectedSuggestions([])
+  }
+
+  async function handleRemoveResume() {
+    const confirmed = window.confirm(
+      'Remover o currículo anexado deste navegador? As candidaturas já salvas mantêm o registro do arquivo usado.',
+    )
+    if (!confirmed) return
+
+    try {
+      await deleteResumeFile()
+      setResume(null)
+      setResumeMessage('Currículo removido deste navegador.')
+      setResumeError('')
+    } catch (error) {
+      setResumeError(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível remover o currículo.',
+      )
+    }
+  }
+
+  function openResume(download) {
+    if (!resume) return
+
+    const url = URL.createObjectURL(resume.blob)
+    const link = document.createElement('a')
+    link.href = url
+    if (download) link.download = resume.meta.name
+    else {
+      link.target = '_blank'
+      link.rel = 'noopener noreferrer'
+    }
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  }
+
   function openCreateForm() {
     setEditingId(null)
     setForm({ ...EMPTY_FORM })
@@ -461,10 +620,17 @@ function App() {
     event.preventDefault()
 
     try {
-      const application = createApplication(form, {
-        id: editingApplication?.id,
-        createdAt: editingApplication?.createdAt,
-      })
+      // Registra o currículo atual do perfil; sem currículo anexado,
+      // preserva o registro que a candidatura já tinha.
+      const resumeReference =
+        createResumeReference(resume?.meta) ?? editingApplication?.resume
+      const application = createApplication(
+        { ...form, resume: resumeReference },
+        {
+          id: editingApplication?.id,
+          createdAt: editingApplication?.createdAt,
+        },
+      )
 
       if (editingApplication) {
         updateApplications(
@@ -812,6 +978,159 @@ function App() {
             {profileMessage}
           </p>
         )}
+
+        <div className="resume-block">
+          <h3>Meu currículo</h3>
+          <p className="resume-description">
+            Anexe seu currículo em PDF (até{' '}
+            {formatFileSize(MAX_RESUME_SIZE_BYTES)}). Ele fica guardado só
+            neste navegador, serve para sugerir suas habilidades e é
+            registrado nas candidaturas que você salvar.
+          </p>
+
+          {resume ? (
+            <div className="resume-current">
+              <span className="resume-file-icon">
+                <Icon name="file" />
+              </span>
+              <div className="resume-file-info">
+                <strong>{resume.meta.name}</strong>
+                <span>
+                  {formatFileSize(resume.meta.size)} · anexado em{' '}
+                  {formatDate(resume.meta.attachedAt)}
+                </span>
+              </div>
+              <div className="resume-actions">
+                <button
+                  className="secondary-button"
+                  onClick={() => openResume(false)}
+                  type="button"
+                >
+                  Abrir
+                </button>
+                <button
+                  className="secondary-button"
+                  onClick={() => openResume(true)}
+                  type="button"
+                >
+                  Baixar
+                </button>
+                <label className="secondary-button resume-upload">
+                  Substituir
+                  <input
+                    accept="application/pdf,.pdf"
+                    aria-label="Substituir currículo em PDF"
+                    className="resume-file-input"
+                    disabled={isReadingResume}
+                    onChange={handleResumeFileChange}
+                    type="file"
+                  />
+                </label>
+                <button
+                  className="text-button resume-remove"
+                  onClick={handleRemoveResume}
+                  type="button"
+                >
+                  Remover
+                </button>
+              </div>
+            </div>
+          ) : (
+            <label className="secondary-button resume-upload">
+              <Icon name="file" />
+              {isReadingResume ? 'Lendo o currículo...' : 'Anexar currículo em PDF'}
+              <input
+                accept="application/pdf,.pdf"
+                aria-label="Anexar currículo em PDF"
+                className="resume-file-input"
+                disabled={isReadingResume}
+                onChange={handleResumeFileChange}
+                type="file"
+              />
+            </label>
+          )}
+
+          {isReadingResume && resume && (
+            <p aria-live="polite" className="resume-status" role="status">
+              Lendo o currículo...
+            </p>
+          )}
+
+          {resumeError && (
+            <p className="form-error" role="alert">
+              {resumeError}
+            </p>
+          )}
+          {resumeMessage && (
+            <p aria-live="polite" className="profile-message" role="status">
+              {resumeMessage}
+            </p>
+          )}
+
+          {skillSuggestions !== null &&
+            (skillSuggestions.length > 0 ? (
+              <fieldset className="resume-suggestions">
+                <legend>
+                  Habilidades encontradas no currículo — confirme quais
+                  entram no seu perfil:
+                </legend>
+                <div className="resume-suggestion-list">
+                  {skillSuggestions.map((skillId) => (
+                    <label className="resume-suggestion" key={skillId}>
+                      <input
+                        checked={selectedSuggestions.includes(skillId)}
+                        onChange={() => handleToggleSuggestion(skillId)}
+                        type="checkbox"
+                      />
+                      {getSkillLabel(skillId)}
+                    </label>
+                  ))}
+                </div>
+                <div className="resume-suggestion-actions">
+                  <button
+                    className="primary-button"
+                    disabled={selectedSuggestions.length === 0}
+                    onClick={handleConfirmSuggestions}
+                    type="button"
+                  >
+                    Adicionar ao perfil
+                  </button>
+                  <button
+                    className="text-button"
+                    onClick={() => setSkillSuggestions(null)}
+                    type="button"
+                  >
+                    Agora não
+                  </button>
+                </div>
+              </fieldset>
+            ) : (
+              <p aria-live="polite" className="resume-status" role="status">
+                Não encontrei habilidades novas no currículo — ou elas já
+                estão no seu perfil. Você pode adicionar manualmente acima.
+              </p>
+            ))}
+
+          <div className="resume-text-alternative">
+            <label className="form-field">
+              <span>Ou cole o texto do seu currículo</span>
+              <textarea
+                maxLength={20000}
+                onChange={(event) => setResumeText(event.target.value)}
+                placeholder="Cole aqui o texto do currículo para eu sugerir suas habilidades..."
+                rows="4"
+                value={resumeText}
+              />
+            </label>
+            <button
+              className="secondary-button"
+              onClick={handleAnalyzeResumeText}
+              type="button"
+            >
+              Analisar texto e sugerir habilidades
+            </button>
+          </div>
+        </div>
       </section>
 
       <section aria-label="Resumo das candidaturas" className="stats-grid">
@@ -1055,6 +1374,13 @@ function App() {
               />
             </label>
           </div>
+
+          {resume && (
+            <p className="form-resume-note">
+              <Icon name="file" />O currículo atual ({resume.meta.name}) será
+              registrado nesta candidatura.
+            </p>
+          )}
 
           {formError && (
             <p className="form-error" role="alert">

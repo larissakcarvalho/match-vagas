@@ -147,3 +147,90 @@ test('reports browser storage failures instead of hiding them', () => {
     /Não foi possível salvar os dados: quota exceeded/,
   )
 })
+
+test('records the resume used, when provided', () => {
+  const application = createApplication({
+    title: 'Desenvolvedora Full Stack',
+    company: 'Empresa',
+    status: 'applied',
+    appliedAt: '2026-12-16',
+    url: '',
+    notes: '',
+    resume: {
+      name: 'curriculo-larissa.pdf',
+      attachedAt: '2026-12-16T14:00:00.000Z',
+    },
+  })
+
+  assert.deepEqual(application.resume, {
+    name: 'curriculo-larissa.pdf',
+    attachedAt: '2026-12-16T14:00:00.000Z',
+  })
+})
+
+test('keeps applications without a resume valid and drops invalid references', () => {
+  const withoutResume = createApplication({
+    title: 'Desenvolvedora',
+    company: 'Empresa',
+    status: 'saved',
+    appliedAt: '',
+    url: '',
+    notes: '',
+  })
+  assert.equal('resume' in withoutResume, false)
+
+  const invalidResume = createApplication({
+    title: 'Desenvolvedora',
+    company: 'Empresa',
+    status: 'saved',
+    appliedAt: '',
+    url: '',
+    notes: '',
+    resume: { name: 42 },
+  })
+  assert.equal('resume' in invalidResume, false)
+
+  // Registros antigos (sem o campo) e novos (com o campo) carregam juntos;
+  // um campo malformado continua sendo rejeitado.
+  const values = new Map()
+  const storage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+  }
+  const mixed = [
+    applications[0],
+    {
+      ...applications[1],
+      resume: {
+        name: 'curriculo.pdf',
+        attachedAt: '2026-12-16T14:00:00.000Z',
+      },
+    },
+  ]
+  saveApplications(mixed, storage)
+  assert.deepEqual(loadApplications(storage), mixed)
+
+  values.set(
+    STORAGE_KEY,
+    JSON.stringify([{ ...applications[0], resume: 'curriculo.pdf' }]),
+  )
+  assert.throws(() => loadApplications(storage), /formato dos dados salvos/)
+})
+
+test('searches by the resume file name too', () => {
+  const withResume = [
+    {
+      ...applications[0],
+      resume: {
+        name: 'curriculo-fullstack.pdf',
+        attachedAt: '2026-12-16T14:00:00.000Z',
+      },
+    },
+    applications[1],
+  ]
+
+  assert.deepEqual(
+    filterApplications(withResume, 'fullstack.pdf').map((item) => item.id),
+    ['one'],
+  )
+})
