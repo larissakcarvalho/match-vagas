@@ -19,7 +19,9 @@ const validStatusIds = new Set(
   APPLICATION_STATUSES.map((status) => status.id),
 )
 
-function isValidApplication(application) {
+// Exportada para o backup (backup.js) validar registros importados com a
+// mesma regra usada ao carregar os dados salvos.
+export function isValidApplication(application) {
   return (
     application !== null &&
     typeof application === 'object' &&

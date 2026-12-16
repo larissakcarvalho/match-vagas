@@ -44,6 +44,14 @@ import {
 import { getSkillLabel, SKILLS } from './skills.js'
 import { suggestSearchTags } from './searchTags.js'
 import { partitionRelatedJobs } from './relatedJobs.js'
+import {
+  backupFileName,
+  base64ToBytes,
+  bytesToBase64,
+  createBackup,
+  parseBackup,
+  serializeBackup,
+} from './backup.js'
 import './App.css'
 
 const FILTERS = [
@@ -482,6 +490,10 @@ function App() {
   const [linkedinSuggestions, setLinkedinSuggestions] = useState(null)
   const [selectedLinkedinSkills, setSelectedLinkedinSkills] = useState([])
   const [selectedLinkedinRoles, setSelectedLinkedinRoles] = useState([])
+  const [backupMessage, setBackupMessage] = useState('')
+  const [backupError, setBackupError] = useState('')
+  const [pendingBackup, setPendingBackup] = useState(null)
+  const [isRestoringBackup, setIsRestoringBackup] = useState(false)
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
@@ -846,6 +858,112 @@ function App() {
     }
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  }
+
+  async function handleExportBackup() {
+    setBackupError('')
+    setBackupMessage('')
+
+    try {
+      let resumeBackup = null
+      if (resume) {
+        const bytes = new Uint8Array(await resume.blob.arrayBuffer())
+        resumeBackup = {
+          meta: resume.meta,
+          dataBase64: bytesToBase64(bytes),
+        }
+      }
+
+      const backup = createBackup({
+        applications,
+        profile,
+        resume: resumeBackup,
+      })
+      const file = new Blob([serializeBackup(backup)], {
+        type: 'application/json',
+      })
+      const url = URL.createObjectURL(file)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = backupFileName()
+      link.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+
+      setBackupMessage(
+        resume
+          ? 'Backup exportado com candidaturas, perfil e o arquivo do currículo. Guarde o arquivo num lugar seguro: ele contém seus dados.'
+          : 'Backup exportado com candidaturas e perfil. Guarde o arquivo num lugar seguro: ele contém seus dados.',
+      )
+    } catch (error) {
+      setBackupError(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível exportar o backup.',
+      )
+    }
+  }
+
+  async function handleBackupFileChange(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+
+    setBackupError('')
+    setBackupMessage('')
+    setPendingBackup(null)
+
+    try {
+      const text = await file.text()
+      setPendingBackup(parseBackup(text))
+    } catch (error) {
+      setBackupError(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível ler este arquivo de backup.',
+      )
+    }
+  }
+
+  async function handleConfirmBackupImport() {
+    if (!pendingBackup) return
+
+    setBackupError('')
+    setIsRestoringBackup(true)
+
+    try {
+      updateApplications(pendingBackup.applications)
+      applyProfile(pendingBackup.profile)
+
+      let resumeNote = 'O currículo atual foi mantido.'
+      if (pendingBackup.resume?.dataBase64) {
+        const bytes = base64ToBytes(pendingBackup.resume.dataBase64)
+        const blob = new Blob([bytes], {
+          type: pendingBackup.resume.meta.type,
+        })
+        await saveResumeFile(blob, pendingBackup.resume.meta)
+        setResume({ meta: pendingBackup.resume.meta, blob })
+        resumeNote = `Currículo "${pendingBackup.resume.meta.name}" restaurado.`
+      } else if (pendingBackup.resumeDiscarded) {
+        resumeNote =
+          'O currículo do backup estava corrompido e foi ignorado; o atual foi mantido.'
+      } else if (pendingBackup.resume) {
+        resumeNote =
+          'Este backup não incluía o arquivo do currículo; o atual foi mantido.'
+      }
+
+      setPendingBackup(null)
+      setBackupMessage(
+        `Backup restaurado: ${pendingBackup.summary.applications} candidatura(s) e perfil importados. ${resumeNote}`,
+      )
+    } catch (error) {
+      setBackupError(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível restaurar o backup.',
+      )
+    } finally {
+      setIsRestoringBackup(false)
+    }
   }
 
   function openCreateForm() {
@@ -1696,6 +1814,110 @@ function App() {
                 </button>
               </div>
             </fieldset>
+          )}
+        </div>
+
+        <div className="backup-block">
+          <h3>Backup dos meus dados</h3>
+          <p className="resume-description">
+            Seus dados ficam só neste navegador. Exporte um backup em JSON
+            para não perder nada ao trocar de aparelho ou limpar o
+            navegador — ele inclui candidaturas, perfil e o arquivo do
+            currículo. Para restaurar, importe o arquivo aqui; nada é
+            substituído sem sua confirmação.
+          </p>
+
+          <div className="resume-actions">
+            <button
+              className="secondary-button"
+              onClick={handleExportBackup}
+              type="button"
+            >
+              <Icon name="file" />
+              Exportar backup
+            </button>
+            <label className="secondary-button resume-upload">
+              <Icon name="file" />
+              Importar backup
+              <input
+                accept=".json,application/json"
+                aria-label="Importar arquivo de backup do Match Vagas em JSON"
+                className="resume-file-input"
+                onChange={handleBackupFileChange}
+                type="file"
+              />
+            </label>
+          </div>
+
+          {backupError && (
+            <p className="form-error" role="alert">
+              {backupError}
+            </p>
+          )}
+          {backupMessage && (
+            <p aria-live="polite" className="profile-message" role="status">
+              {backupMessage}
+            </p>
+          )}
+
+          {pendingBackup && (
+            <div className="backup-confirm">
+              <h4>Confira antes de restaurar</h4>
+              <ul className="backup-summary">
+                <li>
+                  {pendingBackup.summary.applications} candidatura(s)
+                  {pendingBackup.summary.discardedApplications > 0 &&
+                    ` (${pendingBackup.summary.discardedApplications} registro(s) inválido(s) serão ignorados)`}
+                </li>
+                <li>
+                  Perfil com {pendingBackup.summary.skills} habilidade(s) e{' '}
+                  {pendingBackup.summary.desiredRoles} cargo(s) desejado(s)
+                  {pendingBackup.summary.hasLinkedin && ', com LinkedIn'}
+                </li>
+                <li>
+                  {pendingBackup.summary.resumeFileIncluded
+                    ? `Currículo "${pendingBackup.summary.resumeName}" incluído no arquivo`
+                    : pendingBackup.summary.resumeDiscarded
+                      ? 'Currículo do backup corrompido: será ignorado e o atual será mantido'
+                      : pendingBackup.summary.resumeName
+                        ? 'Backup sem o arquivo do currículo: o atual será mantido'
+                        : 'Sem currículo no backup: o atual será mantido'}
+                </li>
+                {pendingBackup.exportedAt && (
+                  <li>
+                    Backup exportado em{' '}
+                    {new Date(pendingBackup.exportedAt).toLocaleDateString(
+                      'pt-BR',
+                    )}
+                  </li>
+                )}
+              </ul>
+              <p className="backup-warning">
+                Restaurar substitui as candidaturas e o perfil atuais pelos
+                do backup. Se quiser guardar o estado atual, exporte um
+                backup antes.
+              </p>
+              <div className="resume-suggestion-actions">
+                <button
+                  className="primary-button"
+                  disabled={isRestoringBackup}
+                  onClick={handleConfirmBackupImport}
+                  type="button"
+                >
+                  {isRestoringBackup
+                    ? 'Restaurando...'
+                    : 'Restaurar este backup'}
+                </button>
+                <button
+                  className="text-button"
+                  disabled={isRestoringBackup}
+                  onClick={() => setPendingBackup(null)}
+                  type="button"
+                >
+                  Cancelar
+                </button>
+              </div>
+            </div>
           )}
         </div>
       </section>

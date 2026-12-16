@@ -1255,16 +1255,46 @@ a:focus-visible {
 }
 
 .resume-block,
-.linkedin-block {
+.linkedin-block,
+.backup-block {
   margin-top: 22px;
   padding-top: 20px;
   border-top: 1px solid var(--line);
 }
 
 .resume-block h3,
-.linkedin-block h3 {
+.linkedin-block h3,
+.backup-block h3 {
   margin: 0;
   font-size: 15px;
+}
+
+.backup-confirm {
+  margin-top: 16px;
+  padding: 15px;
+  border: 1px solid #e3ddf2;
+  border-radius: 12px;
+  background: #faf9fc;
+}
+
+.backup-confirm h4 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.backup-summary {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  color: #55566b;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.backup-warning {
+  margin: 10px 0 0;
+  color: #8a5a2b;
+  font-size: 12px;
+  line-height: 1.55;
 }
 
 .resume-description {
