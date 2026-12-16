@@ -67,3 +67,28 @@ test('reports upstream failures with the source name', async () => {
   assert.equal(response.statusCode, 502)
   assert.match(JSON.parse(response.body).error, /Working Nomads/)
 })
+
+test('proxies the Jobspresso RSS feed as text', async () => {
+  const response = createResponse()
+  let upstreamUrl
+  const feed = '<?xml version="1.0"?><rss version="2.0"><channel /></rss>'
+
+  await handleSourcesRequest(
+    { method: 'GET', url: '/api/sources?source=jobspresso' },
+    response,
+    {
+      fetcher: async (url) => {
+        upstreamUrl = url
+        return { ok: true, status: 200, text: async () => feed }
+      },
+    },
+  )
+
+  assert.equal(response.statusCode, 200)
+  assert.equal(
+    upstreamUrl,
+    'https://jobspresso.co/feed/?post_type=job_listing',
+  )
+  assert.equal(response.body, feed)
+  assert.match(response.headers['Content-Type'], /rss\+xml/)
+})

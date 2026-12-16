@@ -11,6 +11,8 @@ const SOURCE_HOSTS = {
   remotive: 'remotive.com',
   himalayas: 'himalayas.app',
   workingnomads: 'workingnomads.com',
+  hackernews: 'ycombinator.com',
+  jobspresso: 'jobspresso.co',
 }
 
 function safeHttpsUrl(value, sourceId) {
@@ -357,6 +359,136 @@ export function parseWorkingNomadsJobs(payload) {
     .filter(Boolean)
 }
 
+function decodeEntities(text) {
+  return String(text || '')
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) =>
+      String.fromCodePoint(Number.parseInt(hex, 16)),
+    )
+    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+}
+
+// Hacker News "Who is hiring": cada vaga é um comentário de topo na thread
+// mensal, no formato "Empresa | Cargo | Local | Tipo" na primeira linha.
+export function parseHackerNewsJobs(payload) {
+  if (!Array.isArray(payload?.hits)) {
+    throw new Error('A resposta do Hacker News está em formato inesperado.')
+  }
+
+  return payload.hits
+    .filter((hit) => hit && typeof hit === 'object' && hit.comment_text)
+    .filter(
+      (hit) =>
+        hit.parent_id == null ||
+        hit.story_id == null ||
+        String(hit.parent_id) === String(hit.story_id),
+    )
+    .map((hit) => {
+      const [firstLine = ''] = decodeEntities(hit.comment_text).split(/<p>/i)
+      const parts = firstLine
+        .replace(/<[^>]*>/g, ' ')
+        .split('|')
+        .map((part) => part.trim())
+        .filter(Boolean)
+      if (parts.length < 2) return null
+
+      const [company, title, location, ...rest] = parts
+      return normalizeJob({
+        id: `hackernews:${hit.objectID}`,
+        title,
+        company,
+        location: location || 'Remoto',
+        remote: /\bremote\b/i.test(firstLine),
+        tags: rest,
+        jobType: rest.find((part) => /full[- ]?time|part[- ]?time|contract/i.test(part)) || '',
+        postedAt: hit.created_at,
+        description: decodeEntities(hit.comment_text),
+        sourceId: 'hackernews',
+        sourceName: 'Hacker News (Who is hiring)',
+        sourceUrl: `https://news.ycombinator.com/item?id=${hit.objectID}`,
+      })
+    })
+    .filter(Boolean)
+}
+
+async function fetchHackerNewsJobs(fetcher, signal) {
+  const storiesResponse = await fetcher(
+    'https://hn.algolia.com/api/v1/search_by_date?tags=story,author_whoishiring&hitsPerPage=5',
+    { signal },
+  )
+  if (!storiesResponse.ok) {
+    throw new Error(`O site respondeu com o código ${storiesResponse.status}.`)
+  }
+  const stories = await storiesResponse.json()
+  const thread = (stories?.hits || []).find((hit) =>
+    /who is hiring/i.test(hit.title || ''),
+  )
+  if (!thread) throw new Error('Thread "Who is hiring" não encontrada.')
+
+  const hits = []
+  for (let page = 0; page < 2; page += 1) {
+    const response = await fetcher(
+      `https://hn.algolia.com/api/v1/search_by_date?tags=comment,story_${thread.objectID}&hitsPerPage=200&page=${page}`,
+      { signal },
+    )
+    if (!response.ok) {
+      throw new Error(`O site respondeu com o código ${response.status}.`)
+    }
+    const payload = await response.json()
+    hits.push(...(payload?.hits || []))
+    if (page + 1 >= (payload?.nbPages || 1)) break
+  }
+  return parseHackerNewsJobs({ hits })
+}
+
+export function parseJobspressoFeed(xml, Parser = globalThis.DOMParser) {
+  if (typeof xml !== 'string' || typeof Parser !== 'function') {
+    throw new Error('Não foi possível interpretar o feed da Jobspresso.')
+  }
+
+  const document = new Parser().parseFromString(xml, 'application/xml')
+  if (document.querySelector('parsererror')) {
+    throw new Error('O feed da Jobspresso contém XML inválido.')
+  }
+
+  return Array.from(document.querySelectorAll('item'))
+    .map((item) => {
+      const get = (field) =>
+        (
+          item.querySelector(field) ||
+          item.getElementsByTagName?.(`dc:${field}`)?.[0]
+        )?.textContent?.trim() || ''
+      // dc:creator vem como "Empresa<br>⚲ Local".
+      const [company = '', location = ''] = get('creator')
+        .split(/<br\s*\/?>/i)
+        .map((part) =>
+          decodeEntities(part.replace(/<[^>]*>/g, ''))
+            .replace(/⚲/g, '')
+            .trim(),
+        )
+
+      return normalizeJob({
+        id: `jobspresso:${get('guid') || get('link')}`,
+        title: get('title'),
+        company,
+        location: location || 'Remoto',
+        remote: true,
+        tags: [],
+        postedAt: get('pubDate'),
+        description: get('description'),
+        sourceId: 'jobspresso',
+        sourceName: 'Jobspresso',
+        sourceUrl: get('link') || get('guid'),
+      })
+    })
+    .filter(Boolean)
+}
+
 const SOURCES = [
   {
     id: 'arbeitnow',
@@ -431,6 +563,20 @@ const SOURCES = [
     website: 'https://www.workingnomads.com/',
     api: '/api/sources?source=workingnomads',
     parse: parseWorkingNomadsJobs,
+  },
+  {
+    id: 'hackernews',
+    name: 'Hacker News (Who is hiring)',
+    website: 'https://news.ycombinator.com/',
+    fetchJobs: fetchHackerNewsJobs,
+  },
+  {
+    id: 'jobspresso',
+    name: 'Jobspresso',
+    website: 'https://jobspresso.co/',
+    api: '/api/sources?source=jobspresso',
+    responseType: 'text',
+    parse: parseJobspressoFeed,
   },
 ]
 
@@ -511,6 +657,12 @@ async function loadProvider(source, fetcher, query, location) {
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT)
 
   try {
+    if (source.fetchJobs) {
+      const jobs = await source.fetchJobs(fetcher, controller.signal)
+      providerCache.set(cacheKey, { jobs, loadedAt: Date.now() })
+      return jobs
+    }
+
     const url = source.buildUrl
       ? source.buildUrl(query, location)
       : source.api

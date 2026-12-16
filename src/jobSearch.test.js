@@ -4,7 +4,9 @@ import {
   filterJobs,
   parseArbeitnowJobs,
   parseAdzunaJobs,
+  parseHackerNewsJobs,
   parseHimalayasJobs,
+  parseJobspressoFeed,
   parseJobicyJobs,
   parseRemoteJobsOrgJobs,
   parseRemotiveJobs,
@@ -316,7 +318,7 @@ test('reports feed failures instead of hiding them', async () => {
   }))
 
   assert.deepEqual(result.jobs, [])
-  assert.equal(result.sources.length, 9)
+  assert.equal(result.sources.length, 11)
   assert.ok(result.sources.every((source) => source.status === 'error'))
   assert.ok(result.sources.every((source) => /503/.test(source.error)))
 })
@@ -433,4 +435,75 @@ test('normalizes Working Nomads listings with Latin America locations', () => {
     'english',
     'crm',
   ])
+})
+
+test('normalizes Hacker News Who is hiring comments and skips replies', () => {
+  const jobs = parseHackerNewsJobs({
+    hits: [
+      {
+        objectID: '50919474',
+        story_id: 50716606,
+        parent_id: 50716606,
+        created_at: '2026-12-16T13:38:59Z',
+        comment_text:
+          'Ojin | Staff Platform Engineer | REMOTE (CET) | Full-time<p>We build AI agents with React.</p>',
+      },
+      {
+        objectID: '50918275',
+        story_id: 50716606,
+        parent_id: 50919000,
+        created_at: '2026-12-16T11:54:59Z',
+        comment_text: 'Reply | Not a job | Remote',
+      },
+      {
+        objectID: '50918000',
+        story_id: 50716606,
+        parent_id: 50716606,
+        created_at: '2026-12-16T10:00:00Z',
+        comment_text: 'Just a comment without the job format',
+      },
+    ],
+  })
+
+  assert.equal(jobs.length, 1)
+  assert.equal(jobs[0].company, 'Ojin')
+  assert.equal(jobs[0].title, 'Staff Platform Engineer')
+  assert.equal(jobs[0].location, 'REMOTE (CET)')
+  assert.equal(jobs[0].remote, true)
+  assert.equal(jobs[0].jobType, 'Full-time')
+  assert.equal(
+    jobs[0].sourceUrl,
+    'https://news.ycombinator.com/item?id=50919474',
+  )
+})
+
+test('normalizes Jobspresso feed items with company and location', () => {
+  const fields = {
+    title: 'Graduate Site Reliability Engineer',
+    link: 'https://jobspresso.co/job/graduate-site-reliability-engineer-axon/',
+    guid: 'https://jobspresso.co/job/graduate-site-reliability-engineer-axon/',
+    pubDate: 'Wed, 16 Dec 2026 15:00:41 +0000',
+    creator: 'Axon<br>⚲&nbsp;Asia-Pacific',
+    description: '<p>Keep systems reliable.</p>',
+  }
+  const parser = class {
+    parseFromString() {
+      return {
+        querySelector: () => null,
+        querySelectorAll: () => [
+          {
+            querySelector: (field) =>
+              field in fields ? { textContent: fields[field] } : null,
+          },
+        ],
+      }
+    }
+  }
+  const jobs = parseJobspressoFeed('<rss />', parser)
+
+  assert.equal(jobs.length, 1)
+  assert.equal(jobs[0].company, 'Axon')
+  assert.equal(jobs[0].location, 'Asia-Pacific')
+  assert.equal(jobs[0].sourceName, 'Jobspresso')
+  assert.equal(jobs[0].remote, true)
 })

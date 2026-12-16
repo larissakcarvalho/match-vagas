@@ -43,6 +43,7 @@ import {
 } from './resumeStorage.js'
 import { getSkillLabel, SKILLS } from './skills.js'
 import { suggestSearchTags } from './searchTags.js'
+import { decideAutoSearch } from './autoSearch.js'
 import { partitionRelatedJobs } from './relatedJobs.js'
 import {
   backupFileName,
@@ -500,6 +501,10 @@ function App() {
   const [formError, setFormError] = useState('')
   const dialogRef = useRef(null)
   const searchRequestRef = useRef(0)
+  const searchPanelRef = useRef(null)
+  const searchInputRef = useRef(null)
+  const autoSearchStartedRef = useRef(false)
+  const [autoSearchNotice, setAutoSearchNotice] = useState('')
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -524,6 +529,16 @@ function App() {
     return () => {
       cancelled = true
     }
+  }, [])
+
+  // Com perfil já salvo, a busca roda uma vez ao abrir o app, com a tag
+  // mais relevante já preenchida — a busca fica em destaque no topo.
+  useEffect(() => {
+    if (autoSearchStartedRef.current) return
+    autoSearchStartedRef.current = true
+    triggerAutoSearch('initial-load', profile)
+    // Só na primeira renderização; triggerAutoSearch usa o perfil inicial.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const hasProfile =
@@ -635,13 +650,37 @@ function App() {
           ? 'Perfil salvo. As vagas agora mostram a compatibilidade com você.'
           : 'Perfil salvo. Adicione habilidades para ver a compatibilidade.',
       )
+      return saved
     } catch (error) {
       setProfileMessage(
         error instanceof Error
           ? error.message
           : 'Não foi possível salvar o perfil.',
       )
+      return null
     }
+  }
+
+  // Fluxo unificado: confirmar o currículo/LinkedIn (ou abrir o app com
+  // perfil salvo) já leva à busca com a tag mais relevante do perfil.
+  function triggerAutoSearch(trigger, nextProfile) {
+    const decision = decideAutoSearch({
+      trigger,
+      profile: nextProfile,
+      hasSearched,
+      isSearching,
+    })
+    if (!decision.shouldSearch) return false
+
+    setOnlineQuery(decision.query)
+    setAutoSearchNotice(`Buscando vagas para o seu perfil: “${decision.query}”`)
+    runOnlineSearch(decision.query, onlineLocation)
+    searchPanelRef.current?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    })
+    searchInputRef.current?.focus({ preventScroll: true })
+    return true
   }
 
   function handleProfileSubmit(event) {
@@ -737,14 +776,16 @@ function App() {
   }
 
   function handleConfirmSuggestions() {
+    let saved = null
     if (selectedSuggestions.length > 0) {
-      applyProfile({
+      saved = applyProfile({
         ...profile,
         skills: [...profile.skills, ...selectedSuggestions],
       })
     }
     setSkillSuggestions(null)
     setSelectedSuggestions([])
+    if (saved) triggerAutoSearch('resume-confirmed', saved)
   }
 
   async function handleLinkedinFileChange(event) {
@@ -813,8 +854,9 @@ function App() {
   }
 
   function handleConfirmLinkedinSuggestions() {
+    let saved = null
     if (selectedLinkedinSkills.length > 0 || selectedLinkedinRoles.length > 0) {
-      applyProfile({
+      saved = applyProfile({
         ...profile,
         skills: [...profile.skills, ...selectedLinkedinSkills],
         desiredRoles: [...profile.desiredRoles, ...selectedLinkedinRoles],
@@ -823,6 +865,7 @@ function App() {
     setLinkedinSuggestions(null)
     setSelectedLinkedinSkills([])
     setSelectedLinkedinRoles([])
+    if (saved) triggerAutoSearch('linkedin-confirmed', saved)
   }
 
   async function handleRemoveResume() {
@@ -1060,11 +1103,13 @@ function App() {
 
   function handleOnlineSearch(event) {
     event.preventDefault()
+    setAutoSearchNotice('')
     runOnlineSearch(onlineQuery, onlineLocation)
   }
 
   function handleSearchTagClick(tag) {
     setOnlineQuery(tag)
+    setAutoSearchNotice('')
     runOnlineSearch(tag, onlineLocation)
   }
 
@@ -1137,10 +1182,11 @@ function App() {
           </p>
           <p className="hero-source-note">
             Resultados de Arbeitnow, Remote OK, Jobicy, RemoteJobs.org, We Work
-            Remotely, Adzuna Brasil, Remotive, Himalayas e Working Nomads.
+            Remotely, Adzuna Brasil, Remotive, Himalayas, Working Nomads,
+            Hacker News (Who is hiring) e Jobspresso.
           </p>
         </div>
-        <aside className="job-search-panel">
+        <aside className="job-search-panel" ref={searchPanelRef}>
           <form className="job-search-form" onSubmit={handleOnlineSearch}>
             <label className="online-search-field">
               <span>Cargo ou palavras-chave</span>
@@ -1148,6 +1194,7 @@ function App() {
                 autoComplete="off"
                 maxLength={100}
                 onChange={(event) => setOnlineQuery(event.target.value)}
+                ref={searchInputRef}
                 placeholder="Ex.: designer, analista de dados"
                 required
                 type="search"
@@ -1207,6 +1254,11 @@ function App() {
             <p className="search-tags-hint">
               Preencha <a href="#meu-perfil">Meu perfil</a> ou anexe seu
               currículo para receber sugestões de busca feitas para você.
+            </p>
+          )}
+          {autoSearchNotice && (
+            <p aria-live="polite" className="auto-search-notice">
+              {autoSearchNotice}
             </p>
           )}
           {onlineSearchError && (

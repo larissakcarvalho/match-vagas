@@ -1,5 +1,5 @@
-// Proxy das fontes remotas sem CORS liberado para o navegador (Himalayas e
-// Working Nomads). Só repassa feeds públicos de uma lista fixa de fontes,
+// Proxy das fontes remotas sem CORS liberado para o navegador (Himalayas,
+// Working Nomads e Jobspresso). Só repassa feeds públicos de uma lista fixa de fontes,
 // sem chave e sem receber dados da pessoa usuária.
 const REQUEST_TIMEOUT = 12000
 
@@ -13,6 +13,13 @@ const UPSTREAM_SOURCES = {
     name: 'Working Nomads',
     url: 'https://www.workingnomads.com/api/exposed_jobs/',
     isValid: (payload) => Array.isArray(payload),
+  },
+  jobspresso: {
+    name: 'Jobspresso',
+    url: 'https://jobspresso.co/feed/?post_type=job_listing',
+    responseType: 'text',
+    isValid: (payload) =>
+      typeof payload === 'string' && payload.includes('<rss'),
   },
 }
 
@@ -53,7 +60,12 @@ export async function handleSourcesRequest(
 
   try {
     const upstream = await fetcher(source.url, {
-      headers: { Accept: 'application/json' },
+      headers: {
+        Accept:
+          source.responseType === 'text'
+            ? 'application/rss+xml, application/xml, text/xml'
+            : 'application/json',
+      },
       signal: controller.signal,
     })
 
@@ -64,11 +76,25 @@ export async function handleSourcesRequest(
       return
     }
 
-    const payload = await upstream.json()
+    const payload =
+      source.responseType === 'text'
+        ? await upstream.text()
+        : await upstream.json()
     if (!source.isValid(payload)) {
       respond(response, 502, {
         error: `A resposta da ${source.name} é inválida.`,
       })
+      return
+    }
+
+    if (source.responseType === 'text') {
+      response.statusCode = 200
+      response.setHeader(
+        'Content-Type',
+        'application/rss+xml; charset=utf-8',
+      )
+      response.setHeader('Cache-Control', 'no-store')
+      response.end(payload)
       return
     }
 
