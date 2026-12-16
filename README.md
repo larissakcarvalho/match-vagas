@@ -1,4 +1,4 @@
-# Match Vagas
+![Match Vagas — a vaga certa para o seu currículo](docs/banner.svg)
 
 
 **▶ [Testar online](https://match-vagas-tau.vercel.app)**
