@@ -1,16 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Match Vagas">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#2a2145"/>
-      <stop offset="1" stop-color="#12101a"/>
+      <stop offset="0" stop-color="#23232b"/>
+      <stop offset="1" stop-color="#141419"/>
     </linearGradient>
-    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#a78bfa"/>
-      <stop offset="1" stop-color="#7c3aed"/>
+    <linearGradient id="violet" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9d7bff"/>
+      <stop offset="0.55" stop-color="#7c3aed"/>
+      <stop offset="1" stop-color="#4c1d95"/>
     </linearGradient>
   </defs>
   <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <circle cx="256" cy="256" r="150" fill="none" stroke="url(#accent)" stroke-width="34"/>
-  <circle cx="256" cy="256" r="82" fill="none" stroke="#ede9fe" stroke-width="30"/>
-  <path d="M212 262l34 34 62-72" fill="none" stroke="url(#accent)" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="none" stroke="url(#violet)" stroke-width="30" stroke-linecap="round">
+    <path d="M 375.8 162.4 A 152 152 0 1 1 295.3 109.2"/>
+    <path d="M 192.9 346.1 A 110 110 0 1 1 293.6 359.4"/>
+    <path d="M 250.1 188.3 A 68 68 0 1 1 197.1 290.0"/>
+    <path d="M 192.1 279.3 A 68 68 0 0 1 207.9 207.9"/>
+  </g>
+  <path fill="url(#violet)" d="M256 292c-26-20-44-34-44-53 0-13 10-22 22-22 9 0 17 5 22 12 5-7 13-12 22-12 12 0 22 9 22 22 0 19-18 33-44 53z"/>
 </svg>

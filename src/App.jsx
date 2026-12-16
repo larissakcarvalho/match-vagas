@@ -93,6 +93,11 @@ import {
   saveSeenJobsState,
   saveWeeklyGoal,
 } from './careerTools.js'
+import {
+  loadAccessibilityPreferences,
+  saveAccessibilityPreferences,
+  stepFontScale,
+} from './accessibility.js'
 import './App.css'
 
 const FILTERS = [
@@ -716,6 +721,26 @@ function App() {
     String(loadWeeklyGoal()),
   )
   const [csvMessage, setCsvMessage] = useState('')
+  const [accessibility, setAccessibility] = useState(() =>
+    loadAccessibilityPreferences(
+      undefined,
+      typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+    ),
+  )
+  const [isAccessibilityOpen, setIsAccessibilityOpen] = useState(false)
+
+  useEffect(() => {
+    saveAccessibilityPreferences(accessibility)
+    document.documentElement.classList.toggle(
+      'a11y-reduce-motion',
+      accessibility.reduceMotion,
+    )
+  }, [accessibility])
+
+  function updateAccessibility(patch) {
+    setAccessibility((current) => ({ ...current, ...patch }))
+  }
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -939,7 +964,7 @@ function App() {
     setAutoSearchNotice(`Buscando vagas para o seu perfil: “${decision.query}”`)
     runOnlineSearch(decision.query, onlineLocation)
     searchPanelRef.current?.scrollIntoView({
-      behavior: 'smooth',
+      behavior: accessibility.reduceMotion ? 'auto' : 'smooth',
       block: 'start',
     })
     searchInputRef.current?.focus({ preventScroll: true })
@@ -1625,27 +1650,152 @@ function App() {
     if (event.target === dialogRef.current) closeForm()
   }
 
+  const accessibilityClasses = [
+    accessibility.highContrast ? 'a11y-high-contrast' : '',
+    accessibility.reduceMotion ? 'a11y-reduce-motion' : '',
+    accessibility.highlightInteractive ? 'a11y-highlight-interactive' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+
   return (
-    <main className="app-shell">
+    <div
+      className={`app-shell ${accessibilityClasses}`}
+      style={{ zoom: accessibility.fontScale }}
+    >
+      <a className="skip-link" href="#conteudo">
+        Pular para o conteúdo
+      </a>
       <header className="topbar">
-        <a aria-label="Match Vagas, início" className="brand" href="#">
-          <span className="brand-mark">
-            <Icon name="briefcase" />
-          </span>
+        <a aria-label="Match Vagas, início" className="brand" href="#buscar">
+          <img alt="" className="brand-logo" src="/logo.svg" />
           <span>
             match<span className="brand-accent"> vagas</span>
           </span>
         </a>
-        <div
-          aria-live="polite"
-          className={`save-indicator ${canPersist ? '' : 'save-warning'}`}
-        >
-          <span className="save-dot" />
-          {persistenceMessage}
+        <nav aria-label="Seções da página" className="main-nav">
+          <a href="#buscar">Buscar vagas</a>
+          <a href="#meu-perfil">Meu perfil</a>
+          <a href="#candidaturas">Candidaturas</a>
+          <a href="#plano-de-estudos">Plano de estudos</a>
+          <a href="#acompanhamento">Acompanhamento</a>
+        </nav>
+        <div className="topbar-actions">
+          <div
+            aria-live="polite"
+            className={`save-indicator ${canPersist ? '' : 'save-warning'}`}
+          >
+            <span className="save-dot" />
+            {persistenceMessage}
+          </div>
+          <div className="accessibility-menu">
+            <button
+              aria-expanded={isAccessibilityOpen}
+              aria-haspopup="true"
+              className="accessibility-toggle"
+              onClick={() => setIsAccessibilityOpen((open) => !open)}
+              type="button"
+            >
+              <span aria-hidden="true">♿</span> Acessibilidade
+            </button>
+            {isAccessibilityOpen && (
+              <div
+                aria-label="Preferências de acessibilidade"
+                className="accessibility-panel"
+                role="group"
+              >
+                <div className="accessibility-row">
+                  <span id="a11y-font-label">Tamanho da fonte</span>
+                  <div
+                    aria-labelledby="a11y-font-label"
+                    className="accessibility-font-controls"
+                    role="group"
+                  >
+                    <button
+                      aria-label="Diminuir fonte"
+                      onClick={() =>
+                        updateAccessibility({
+                          fontScale: stepFontScale(
+                            accessibility.fontScale,
+                            -1,
+                          ),
+                        })
+                      }
+                      type="button"
+                    >
+                      A-
+                    </button>
+                    <button
+                      aria-label="Restaurar tamanho da fonte"
+                      onClick={() => updateAccessibility({ fontScale: 1 })}
+                      type="button"
+                    >
+                      A
+                    </button>
+                    <button
+                      aria-label="Aumentar fonte"
+                      onClick={() =>
+                        updateAccessibility({
+                          fontScale: stepFontScale(accessibility.fontScale, 1),
+                        })
+                      }
+                      type="button"
+                    >
+                      A+
+                    </button>
+                  </div>
+                </div>
+                <button
+                  aria-pressed={accessibility.highContrast}
+                  className="accessibility-option"
+                  onClick={() =>
+                    updateAccessibility({
+                      highContrast: !accessibility.highContrast,
+                    })
+                  }
+                  type="button"
+                >
+                  Alto contraste
+                  <span>{accessibility.highContrast ? 'Ligado' : 'Desligado'}</span>
+                </button>
+                <button
+                  aria-pressed={accessibility.reduceMotion}
+                  className="accessibility-option"
+                  onClick={() =>
+                    updateAccessibility({
+                      reduceMotion: !accessibility.reduceMotion,
+                    })
+                  }
+                  type="button"
+                >
+                  Reduzir animações
+                  <span>{accessibility.reduceMotion ? 'Ligado' : 'Desligado'}</span>
+                </button>
+                <button
+                  aria-pressed={accessibility.highlightInteractive}
+                  className="accessibility-option"
+                  onClick={() =>
+                    updateAccessibility({
+                      highlightInteractive:
+                        !accessibility.highlightInteractive,
+                    })
+                  }
+                  type="button"
+                >
+                  Destacar links e botões
+                  <span>
+                    {accessibility.highlightInteractive ? 'Ligado' : 'Desligado'}
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
-      <section className="hero">
+      <main id="conteudo">
+
+      <section className="hero" id="buscar">
         <div className="hero-copy">
           <p className="eyebrow">
             <span />
@@ -2176,7 +2326,7 @@ function App() {
       )}
 
       {hasProfile && studyPlan.length > 0 && (
-        <section aria-labelledby="study-plan-title" className="study-plan-section">
+        <section aria-labelledby="study-plan-title" className="study-plan-section" id="plano-de-estudos">
           <div className="section-heading">
             <div>
               <p className="eyebrow">PLANO DE ESTUDOS</p>
@@ -2698,7 +2848,7 @@ function App() {
         </p>
       )}
 
-      <section aria-label="Resumo das candidaturas" className="stats-grid">
+      <section aria-label="Resumo das candidaturas" className="stats-grid" id="acompanhamento">
         <StatCard
           icon="briefcase"
           label="Vagas salvas"
@@ -2725,6 +2875,7 @@ function App() {
         />
       </section>
 
+      <div className="dashboard-grid">
       <section aria-labelledby="weekly-goal-title" className="weekly-goal-section">
         <div className="weekly-goal-heading">
           <div>
@@ -2801,8 +2952,9 @@ function App() {
           )}
         </section>
       )}
+      </div>
 
-      <section aria-labelledby="applications-title" className="list-section">
+      <section aria-labelledby="applications-title" className="list-section" id="candidaturas">
         <div className="section-heading">
           <div>
             <p className="eyebrow">SEU PAINEL</p>
@@ -3210,7 +3362,16 @@ function App() {
           </div>
         )}
       </dialog>
-    </main>
+      </main>
+
+      <footer className="app-footer">
+        <img alt="" className="footer-logo" src="/logo.svg" />
+        <p>
+          Match Vagas — suas vagas, seu currículo e suas candidaturas ficam
+          só neste navegador.
+        </p>
+      </footer>
+    </div>
   )
 }
 
