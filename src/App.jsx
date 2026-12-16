@@ -94,6 +94,7 @@ import {
   saveWeeklyGoal,
 } from './careerTools.js'
 import {
+  defaultAccessibilityPreferences,
   loadAccessibilityPreferences,
   saveAccessibilityPreferences,
   stepFontScale,
@@ -266,10 +267,18 @@ function MatchBadge({ match }) {
     )
   }
 
+  const levelLabel = {
+    high: 'Alta compatibilidade',
+    medium: 'Compatibilidade média',
+    low: 'Baixa compatibilidade',
+  }[match.level]
+  const levelSymbol = { high: '★', medium: '◐', low: '○' }[match.level]
+
   return (
     <div className="match-summary">
       <p className={`match-badge match-${match.level}`}>
-        {match.score}% compatível com seu perfil
+        <span aria-hidden="true">{levelSymbol} </span>
+        {levelLabel}: {match.score}% compatível com seu perfil
       </p>
       {match.have.length > 0 && (
         <p className="match-details">
@@ -741,6 +750,33 @@ function App() {
   function updateAccessibility(patch) {
     setAccessibility((current) => ({ ...current, ...patch }))
   }
+
+  const accessibilityToggleRef = useRef(null)
+
+  // Atalho de teclado: "/" foca a busca de vagas (fora de campos de texto).
+  useEffect(() => {
+    function handleShortcut(event) {
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) {
+        return
+      }
+      const target = event.target
+      const isTyping =
+        target instanceof HTMLElement &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      if (isTyping) return
+      event.preventDefault()
+      searchPanelRef.current?.scrollIntoView({
+        behavior: accessibility.reduceMotion ? 'auto' : 'smooth',
+        block: 'start',
+      })
+      searchInputRef.current?.focus({ preventScroll: true })
+    }
+    window.addEventListener('keydown', handleShortcut)
+    return () => window.removeEventListener('keydown', handleShortcut)
+  }, [accessibility.reduceMotion])
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -1654,6 +1690,8 @@ function App() {
     accessibility.highContrast ? 'a11y-high-contrast' : '',
     accessibility.reduceMotion ? 'a11y-reduce-motion' : '',
     accessibility.highlightInteractive ? 'a11y-highlight-interactive' : '',
+    accessibility.colorblindPalette ? 'a11y-colorblind' : '',
+    accessibility.focusMode ? 'a11y-focus-mode' : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -1688,12 +1726,21 @@ function App() {
             <span className="save-dot" />
             {persistenceMessage}
           </div>
-          <div className="accessibility-menu">
+          <div
+            className="accessibility-menu"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && isAccessibilityOpen) {
+                setIsAccessibilityOpen(false)
+                accessibilityToggleRef.current?.focus()
+              }
+            }}
+          >
             <button
               aria-expanded={isAccessibilityOpen}
               aria-haspopup="true"
               className="accessibility-toggle"
               onClick={() => setIsAccessibilityOpen((open) => !open)}
+              ref={accessibilityToggleRef}
               type="button"
             >
               <span aria-hidden="true">♿</span> Acessibilidade
@@ -1771,6 +1818,38 @@ function App() {
                   Reduzir animações
                   <span>{accessibility.reduceMotion ? 'Ligado' : 'Desligado'}</span>
                 </button>
+                <p className="accessibility-group">Visão</p>
+                <button
+                  aria-pressed={accessibility.colorblindPalette}
+                  className="accessibility-option"
+                  onClick={() =>
+                    updateAccessibility({
+                      colorblindPalette: !accessibility.colorblindPalette,
+                    })
+                  }
+                  type="button"
+                >
+                  <span className="accessibility-option-text">
+                    Cores para daltonismo
+                    <small>Selos em azul e laranja, fáceis de distinguir</small>
+                  </span>
+                  <span>{accessibility.colorblindPalette ? 'Ligado' : 'Desligado'}</span>
+                </button>
+                <p className="accessibility-group">Concentração</p>
+                <button
+                  aria-pressed={accessibility.focusMode}
+                  className="accessibility-option"
+                  onClick={() =>
+                    updateAccessibility({ focusMode: !accessibility.focusMode })
+                  }
+                  type="button"
+                >
+                  <span className="accessibility-option-text">
+                    Modo foco
+                    <small>Menos distrações e mais espaço para ler</small>
+                  </span>
+                  <span>{accessibility.focusMode ? 'Ligado' : 'Desligado'}</span>
+                </button>
                 <button
                   aria-pressed={accessibility.highlightInteractive}
                   className="accessibility-option"
@@ -1786,6 +1865,25 @@ function App() {
                   <span>
                     {accessibility.highlightInteractive ? 'Ligado' : 'Desligado'}
                   </span>
+                </button>
+                <p className="accessibility-hint">
+                  Atalho de teclado: aperte <kbd>/</kbd> para ir direto à
+                  busca de vagas.
+                </p>
+                <button
+                  className="accessibility-option accessibility-restore"
+                  onClick={() =>
+                    setAccessibility(
+                      defaultAccessibilityPreferences(
+                        window.matchMedia?.(
+                          '(prefers-reduced-motion: reduce)',
+                        ).matches,
+                      ),
+                    )
+                  }
+                  type="button"
+                >
+                  Restaurar padrão
                 </button>
               </div>
             )}
@@ -1958,6 +2056,16 @@ function App() {
           {isSearching && (
             <p aria-live="polite" className="search-loading" role="status">
               Consultando as fontes de vagas...
+            </p>
+          )}
+
+          {!isSearching && hasSearched && (
+            <p aria-live="polite" className="sr-only" role="status">
+              Busca concluída: {jobResults.length}{' '}
+              {jobResults.length === 1
+                ? 'vaga encontrada'
+                : 'vagas encontradas'}
+              .
             </p>
           )}
 

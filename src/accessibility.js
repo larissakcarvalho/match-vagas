@@ -13,6 +13,8 @@ export function defaultAccessibilityPreferences(systemReducedMotion = false) {
     highContrast: false,
     reduceMotion: Boolean(systemReducedMotion),
     highlightInteractive: false,
+    colorblindPalette: false,
+    focusMode: false,
   }
 }
 
@@ -30,6 +32,8 @@ export function parseAccessibilityPreferences(value, systemReducedMotion = false
         ? value.reduceMotion
         : defaults.reduceMotion,
     highlightInteractive: value.highlightInteractive === true,
+    colorblindPalette: value.colorblindPalette === true,
+    focusMode: value.focusMode === true,
   }
 }
 

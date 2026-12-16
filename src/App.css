@@ -3448,3 +3448,122 @@ html.a11y-reduce-motion {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* Acessibilidade expandida: daltonismo, modo foco, alvos grandes */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.accessibility-group {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.accessibility-option-text {
+  display: grid;
+  gap: 2px;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.accessibility-option-text small {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 550;
+}
+
+.accessibility-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.accessibility-hint kbd {
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  font-weight: 700;
+}
+
+.accessibility-restore {
+  justify-content: center;
+}
+
+/* Paleta segura para daltonismo nos selos (azul/laranja/cinza) */
+.a11y-colorblind .match-high {
+  color: #9fd0ff;
+  background: #14304d;
+}
+
+.a11y-colorblind .match-summary:has(.match-high) {
+  border-left-color: #56b4e9;
+  background: #102636;
+}
+
+.a11y-colorblind .match-medium {
+  color: #ffc98a;
+  background: #3d2a10;
+}
+
+.a11y-colorblind .match-summary:has(.match-medium) {
+  border-left-color: #e69f00;
+  background: #2e2110;
+}
+
+.a11y-colorblind .save-dot {
+  background: #56b4e9;
+  box-shadow: 0 0 0 4px #56b4e926;
+}
+
+/* Modo foco: menos decoração, mais respiro para ler */
+.a11y-focus-mode {
+  line-height: 1.75;
+}
+
+.a11y-focus-mode .hero-source-note,
+.a11y-focus-mode .eyebrow,
+.a11y-focus-mode .save-indicator {
+  display: none;
+}
+
+.a11y-focus-mode section,
+.a11y-focus-mode .dashboard-grid {
+  margin-top: 40px;
+}
+
+.a11y-focus-mode p,
+.a11y-focus-mode li {
+  letter-spacing: 0.01em;
+}
+
+/* Alvos de toque/clique confortáveis nos controles principais */
+button,
+.main-nav a,
+.accessibility-toggle {
+  min-height: 44px;
+}
+
+.search-tag-remove {
+  min-width: 36px;
+  min-height: 36px;
+}
+
+input,
+select,
+textarea {
+  min-height: 44px;
+}

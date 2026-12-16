@@ -30,6 +30,8 @@ test('parse rejects invalid values and keeps valid ones', () => {
     highContrast: false,
     reduceMotion: true,
     highlightInteractive: false,
+    colorblindPalette: false,
+    focusMode: false,
   })
 })
 
@@ -53,6 +55,8 @@ test('preferences round-trip through storage', () => {
       highContrast: true,
       reduceMotion: false,
       highlightInteractive: true,
+      colorblindPalette: true,
+      focusMode: true,
     },
     storage,
   )
