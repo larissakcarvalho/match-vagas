@@ -49,6 +49,7 @@ import {
 import { getSkillLabel, SKILLS } from './skills.js'
 import { suggestSearchTags } from './searchTags.js'
 import { decideAutoSearch } from './autoSearch.js'
+import { DEFAULT_TAB, hashForTab, nextTabId, tabFromHash, TABS } from './tabs.js'
 import {
   CHUNK_RELOAD_FLAG,
   clearSessionFlag,
@@ -738,6 +739,48 @@ function App() {
     ),
   )
   const [isAccessibilityOpen, setIsAccessibilityOpen] = useState(false)
+  // Interface por abas: uma área por vez, hash da URL reflete a aba.
+  const [activeTab, setActiveTab] = useState(
+    () =>
+      (typeof window !== 'undefined' && tabFromHash(window.location.hash)) ||
+      DEFAULT_TAB,
+  )
+  const tabRefs = useRef({})
+  const [appNotice, setAppNotice] = useState(null)
+
+  function selectTab(tabId, { focusTab = false, push = true } = {}) {
+    setActiveTab(tabId)
+    if (push && typeof window !== 'undefined') {
+      window.history.pushState(null, '', hashForTab(tabId))
+    }
+    if (focusTab) {
+      requestAnimationFrame(() => tabRefs.current[tabId]?.focus())
+    }
+  }
+
+  // Botão voltar/avançar e links diretos (#perfil, #candidaturas...)
+  // trocam de aba; hashes que não são de aba (ex.: #conteudo do
+  // "pular para o conteúdo") não mexem na aba ativa.
+  useEffect(() => {
+    function handleHashChange() {
+      const tabId = tabFromHash(window.location.hash)
+      if (tabId) setActiveTab(tabId)
+    }
+    window.addEventListener('hashchange', handleHashChange)
+    window.addEventListener('popstate', handleHashChange)
+    return () => {
+      window.removeEventListener('hashchange', handleHashChange)
+      window.removeEventListener('popstate', handleHashChange)
+    }
+  }, [])
+
+  function handleTabKeyDown(event, tabId) {
+    if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) {
+      return
+    }
+    event.preventDefault()
+    selectTab(nextTabId(tabId, event.key), { focusTab: true })
+  }
 
   useEffect(() => {
     saveAccessibilityPreferences(accessibility)
@@ -768,11 +811,14 @@ function App() {
           target.isContentEditable)
       if (isTyping) return
       event.preventDefault()
-      searchPanelRef.current?.scrollIntoView({
-        behavior: accessibility.reduceMotion ? 'auto' : 'smooth',
-        block: 'start',
+      selectTab('buscar')
+      requestAnimationFrame(() => {
+        searchPanelRef.current?.scrollIntoView({
+          behavior: accessibility.reduceMotion ? 'auto' : 'smooth',
+          block: 'start',
+        })
+        searchInputRef.current?.focus({ preventScroll: true })
       })
-      searchInputRef.current?.focus({ preventScroll: true })
     }
     window.addEventListener('keydown', handleShortcut)
     return () => window.removeEventListener('keydown', handleShortcut)
@@ -998,12 +1044,17 @@ function App() {
 
     setOnlineQuery(decision.query)
     setAutoSearchNotice(`Buscando vagas para o seu perfil: “${decision.query}”`)
+    // Fluxo unificado: confirmar currículo/LinkedIn leva direto à
+    // aba Buscar vagas, com a busca já disparada.
+    selectTab('buscar')
     runOnlineSearch(decision.query, onlineLocation)
-    searchPanelRef.current?.scrollIntoView({
-      behavior: accessibility.reduceMotion ? 'auto' : 'smooth',
-      block: 'start',
+    requestAnimationFrame(() => {
+      searchPanelRef.current?.scrollIntoView({
+        behavior: accessibility.reduceMotion ? 'auto' : 'smooth',
+        block: 'start',
+      })
+      searchInputRef.current?.focus({ preventScroll: true })
     })
-    searchInputRef.current?.focus({ preventScroll: true })
     return true
   }
 
@@ -1490,6 +1541,15 @@ function App() {
       }
 
       closeForm()
+      // Retorno claro sem trocar de aba à força: o aviso oferece o
+      // caminho para a aba Candidaturas.
+      setAppNotice({
+        message: editingApplication
+          ? `Candidatura atualizada: ${application.title} na ${application.company}.`
+          : `Candidatura salva: ${application.title} na ${application.company}.`,
+        actionLabel: 'Ver candidaturas',
+        actionTab: 'candidaturas',
+      })
     } catch (error) {
       setFormError(
         error instanceof Error
@@ -1705,18 +1765,39 @@ function App() {
         Pular para o conteúdo
       </a>
       <header className="topbar">
-        <a aria-label="Match Vagas, início" className="brand" href="#buscar">
+        <button
+          aria-label="Match Vagas, ir para Buscar vagas"
+          className="brand"
+          onClick={() => selectTab('buscar')}
+          type="button"
+        >
           <img alt="" className="brand-logo" src="/logo.svg" />
           <span>
             match<span className="brand-accent"> vagas</span>
           </span>
-        </a>
-        <nav aria-label="Seções da página" className="main-nav">
-          <a href="#buscar">Buscar vagas</a>
-          <a href="#meu-perfil">Meu perfil</a>
-          <a href="#candidaturas">Candidaturas</a>
-          <a href="#plano-de-estudos">Plano de estudos</a>
-          <a href="#acompanhamento">Acompanhamento</a>
+        </button>
+        <nav aria-label="Áreas do Match Vagas" className="main-nav">
+          <div aria-label="Áreas do Match Vagas" className="tab-list" role="tablist">
+            {TABS.map((tab) => (
+              <button
+                aria-controls={`painel-${tab.id}`}
+                aria-selected={activeTab === tab.id}
+                className={`tab-button ${activeTab === tab.id ? 'tab-active' : ''}`}
+                id={`aba-${tab.id}`}
+                key={tab.id}
+                onClick={() => selectTab(tab.id)}
+                onKeyDown={(event) => handleTabKeyDown(event, tab.id)}
+                ref={(element) => {
+                  tabRefs.current[tab.id] = element
+                }}
+                role="tab"
+                tabIndex={activeTab === tab.id ? 0 : -1}
+                type="button"
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </nav>
         <div className="topbar-actions">
           <div
@@ -1893,6 +1974,40 @@ function App() {
 
       <main id="conteudo">
 
+        {appNotice && (
+          <div aria-live="polite" className="app-notice" role="status">
+            <span>{appNotice.message}</span>
+            {appNotice.actionTab && (
+              <button
+                className="app-notice-action"
+                onClick={() => {
+                  selectTab(appNotice.actionTab)
+                  setAppNotice(null)
+                }}
+                type="button"
+              >
+                {appNotice.actionLabel}
+              </button>
+            )}
+            <button
+              aria-label="Fechar aviso"
+              className="app-notice-close"
+              onClick={() => setAppNotice(null)}
+              type="button"
+            >
+              ×
+            </button>
+          </div>
+        )}
+
+        <div
+          aria-labelledby="aba-buscar"
+          className="tab-panel"
+          hidden={activeTab !== 'buscar'}
+          id="painel-buscar"
+          role="tabpanel"
+          tabIndex={0}
+        >
       <section className="hero" id="buscar">
         <div className="hero-copy">
           <p className="eyebrow">
@@ -2433,38 +2548,16 @@ function App() {
         </section>
       )}
 
-      {hasProfile && studyPlan.length > 0 && (
-        <section aria-labelledby="study-plan-title" className="study-plan-section" id="plano-de-estudos">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">PLANO DE ESTUDOS</p>
-              <h2 id="study-plan-title">
-                O que estudar para destravar mais vagas
-              </h2>
-              <p className="section-description">
-                Habilidades que mais faltam nas vagas desta busca e nas suas
-                candidaturas, ordenadas pelo impacto na compatibilidade.
-              </p>
-            </div>
-          </div>
-          <ol className="study-plan-list">
-            {studyPlan.map((item) => (
-              <li className="study-plan-item" key={item.skillId}>
-                <strong>{item.label}</strong>
-                <span>
-                  falta em {item.jobCount}{' '}
-                  {item.jobCount === 1 ? 'vaga' : 'vagas'}
-                  {item.unlockCount > 0 &&
-                    ` · subiria a faixa de compatibilidade em ${item.unlockCount} ${
-                      item.unlockCount === 1 ? 'vaga' : 'vagas'
-                    }`}
-                </span>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
+        </div>
 
+        <div
+          aria-labelledby="aba-perfil"
+          className="tab-panel"
+          hidden={activeTab !== 'perfil'}
+          id="painel-perfil"
+          role="tabpanel"
+          tabIndex={0}
+        >
       <section
         aria-labelledby="profile-title"
         className="profile-section"
@@ -2945,6 +3038,16 @@ function App() {
         </div>
       </section>
 
+        </div>
+
+        <div
+          aria-labelledby="aba-candidaturas"
+          className="tab-panel"
+          hidden={activeTab !== 'candidaturas'}
+          id="painel-candidaturas"
+          role="tabpanel"
+          tabIndex={0}
+        >
       {staleApplications.length > 0 && (
         <p aria-live="polite" className="stale-summary" role="status">
           <Icon name="clock" /> {staleApplications.length}{' '}
@@ -2955,112 +3058,6 @@ function App() {
           fazer follow-up ou atualizar o status.
         </p>
       )}
-
-      <section aria-label="Resumo das candidaturas" className="stats-grid" id="acompanhamento">
-        <StatCard
-          icon="briefcase"
-          label="Vagas salvas"
-          tone="violet"
-          value={stats.saved}
-        />
-        <StatCard
-          icon="clock"
-          label="Processos ativos"
-          tone="blue"
-          value={stats.active}
-        />
-        <StatCard
-          icon="message"
-          label="Entrevistas"
-          tone="peach"
-          value={stats.interviews}
-        />
-        <StatCard
-          icon="award"
-          label="Ofertas"
-          tone="green"
-          value={stats.offers}
-        />
-      </section>
-
-      <div className="dashboard-grid">
-      <section aria-labelledby="weekly-goal-title" className="weekly-goal-section">
-        <div className="weekly-goal-heading">
-          <div>
-            <h2 id="weekly-goal-title">Meta da semana</h2>
-            <p aria-live="polite">
-              {weeklyProgress.reached
-                ? `🎉 Meta alcançada: ${weeklyProgress.count} de ${weeklyProgress.goal} candidaturas nesta semana!`
-                : `${weeklyProgress.count} de ${weeklyProgress.goal} candidaturas nesta semana — faltam ${weeklyProgress.remaining}.`}
-            </p>
-          </div>
-          <form className="weekly-goal-form" onSubmit={handleSaveWeeklyGoal}>
-            <label htmlFor="weekly-goal-input">Meta semanal</label>
-            <input
-              id="weekly-goal-input"
-              max="100"
-              min="1"
-              onChange={(event) => setWeeklyGoalInput(event.target.value)}
-              type="number"
-              value={weeklyGoalInput}
-            />
-            <button className="job-secondary-button" type="submit">
-              Salvar meta
-            </button>
-          </form>
-        </div>
-        <div
-          aria-label={`Progresso da meta semanal: ${weeklyProgress.percent}%`}
-          aria-valuemax="100"
-          aria-valuemin="0"
-          aria-valuenow={weeklyProgress.percent}
-          className="weekly-goal-bar"
-          role="progressbar"
-        >
-          <span style={{ width: `${weeklyProgress.percent}%` }} />
-        </div>
-      </section>
-
-      {applications.length > 0 && (
-        <section aria-labelledby="search-stats-title" className="search-stats-section">
-          <h2 id="search-stats-title">Estatísticas da sua busca</h2>
-          <ul className="search-stats-list">
-            <li>
-              <strong>{searchStats.total}</strong>{' '}
-              {searchStats.total === 1
-                ? 'oportunidade acompanhada'
-                : 'oportunidades acompanhadas'}
-            </li>
-            <li>
-              <strong>{searchStats.sent}</strong> candidaturas enviadas em
-              processo
-            </li>
-            <li>
-              <strong>
-                {searchStats.advanceRate === null
-                  ? '—'
-                  : `${searchStats.advanceRate}%`}
-              </strong>{' '}
-              de avanço para entrevista ou oferta
-            </li>
-            <li>
-              <strong>{searchStats.byStatus.closed}</strong> encerradas
-            </li>
-          </ul>
-          {searchStats.weekly.length > 1 && (
-            <p className="search-stats-weekly">
-              Candidaturas por semana:{' '}
-              {searchStats.weekly
-                .map(
-                  (week) =>
-                    `${formatDate(week.weekStart)}: ${week.count}`,
-                )
-                .join(' · ')}
-            </p>
-          )}
-        </section>
-      )}
-      </div>
 
       <section aria-labelledby="applications-title" className="list-section" id="candidaturas">
         <div className="section-heading">
@@ -3200,6 +3197,192 @@ function App() {
           </div>
         )}
       </section>
+
+        </div>
+
+        <div
+          aria-labelledby="aba-acompanhamento"
+          className="tab-panel"
+          hidden={activeTab !== 'acompanhamento'}
+          id="painel-acompanhamento"
+          role="tabpanel"
+          tabIndex={0}
+        >
+        <div className="section-heading tab-panel-heading">
+          <div>
+            <p className="eyebrow">ACOMPANHAMENTO</p>
+            <h2>Seu progresso</h2>
+            <p className="section-description">
+              Plano de estudos, meta da semana e estatísticas da sua busca,
+              tudo num lugar só.
+            </p>
+          </div>
+        </div>
+
+      {hasProfile && studyPlan.length > 0 && (
+        <section aria-labelledby="study-plan-title" className="study-plan-section" id="plano-de-estudos">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">PLANO DE ESTUDOS</p>
+              <h2 id="study-plan-title">
+                O que estudar para destravar mais vagas
+              </h2>
+              <p className="section-description">
+                Habilidades que mais faltam nas vagas desta busca e nas suas
+                candidaturas, ordenadas pelo impacto na compatibilidade.
+              </p>
+            </div>
+          </div>
+          <ol className="study-plan-list">
+            {studyPlan.map((item) => (
+              <li className="study-plan-item" key={item.skillId}>
+                <strong>{item.label}</strong>
+                <span>
+                  falta em {item.jobCount}{' '}
+                  {item.jobCount === 1 ? 'vaga' : 'vagas'}
+                  {item.unlockCount > 0 &&
+                    ` · subiria a faixa de compatibilidade em ${item.unlockCount} ${
+                      item.unlockCount === 1 ? 'vaga' : 'vagas'
+                    }`}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+        {(!hasProfile || studyPlan.length === 0) && (
+          <section aria-labelledby="study-plan-empty-title" className="study-plan-section">
+            <div className="section-heading">
+              <div>
+                <p className="eyebrow">PLANO DE ESTUDOS</p>
+                <h2 id="study-plan-empty-title">
+                  O que estudar para destravar mais vagas
+                </h2>
+                <p className="section-description">
+                  {hasProfile
+                    ? 'Faça uma busca de vagas para ver aqui as habilidades que mais faltam para você.'
+                    : 'Preencha seu perfil ou anexe seu currículo para ver aqui as habilidades que mais faltam para você.'}
+                </p>
+              </div>
+            </div>
+            <button
+              className="job-secondary-button"
+              onClick={() => selectTab(hasProfile ? 'buscar' : 'perfil')}
+              type="button"
+            >
+              {hasProfile ? 'Buscar vagas' : 'Ir para Meu perfil'}
+            </button>
+          </section>
+        )}
+
+      <section aria-label="Resumo das candidaturas" className="stats-grid" id="acompanhamento">
+        <StatCard
+          icon="briefcase"
+          label="Vagas salvas"
+          tone="violet"
+          value={stats.saved}
+        />
+        <StatCard
+          icon="clock"
+          label="Processos ativos"
+          tone="blue"
+          value={stats.active}
+        />
+        <StatCard
+          icon="message"
+          label="Entrevistas"
+          tone="peach"
+          value={stats.interviews}
+        />
+        <StatCard
+          icon="award"
+          label="Ofertas"
+          tone="green"
+          value={stats.offers}
+        />
+      </section>
+
+      <div className="dashboard-grid">
+      <section aria-labelledby="weekly-goal-title" className="weekly-goal-section">
+        <div className="weekly-goal-heading">
+          <div>
+            <h2 id="weekly-goal-title">Meta da semana</h2>
+            <p aria-live="polite">
+              {weeklyProgress.reached
+                ? `🎉 Meta alcançada: ${weeklyProgress.count} de ${weeklyProgress.goal} candidaturas nesta semana!`
+                : `${weeklyProgress.count} de ${weeklyProgress.goal} candidaturas nesta semana — faltam ${weeklyProgress.remaining}.`}
+            </p>
+          </div>
+          <form className="weekly-goal-form" onSubmit={handleSaveWeeklyGoal}>
+            <label htmlFor="weekly-goal-input">Meta semanal</label>
+            <input
+              id="weekly-goal-input"
+              max="100"
+              min="1"
+              onChange={(event) => setWeeklyGoalInput(event.target.value)}
+              type="number"
+              value={weeklyGoalInput}
+            />
+            <button className="job-secondary-button" type="submit">
+              Salvar meta
+            </button>
+          </form>
+        </div>
+        <div
+          aria-label={`Progresso da meta semanal: ${weeklyProgress.percent}%`}
+          aria-valuemax="100"
+          aria-valuemin="0"
+          aria-valuenow={weeklyProgress.percent}
+          className="weekly-goal-bar"
+          role="progressbar"
+        >
+          <span style={{ width: `${weeklyProgress.percent}%` }} />
+        </div>
+      </section>
+
+      {applications.length > 0 && (
+        <section aria-labelledby="search-stats-title" className="search-stats-section">
+          <h2 id="search-stats-title">Estatísticas da sua busca</h2>
+          <ul className="search-stats-list">
+            <li>
+              <strong>{searchStats.total}</strong>{' '}
+              {searchStats.total === 1
+                ? 'oportunidade acompanhada'
+                : 'oportunidades acompanhadas'}
+            </li>
+            <li>
+              <strong>{searchStats.sent}</strong> candidaturas enviadas em
+              processo
+            </li>
+            <li>
+              <strong>
+                {searchStats.advanceRate === null
+                  ? '—'
+                  : `${searchStats.advanceRate}%`}
+              </strong>{' '}
+              de avanço para entrevista ou oferta
+            </li>
+            <li>
+              <strong>{searchStats.byStatus.closed}</strong> encerradas
+            </li>
+          </ul>
+          {searchStats.weekly.length > 1 && (
+            <p className="search-stats-weekly">
+              Candidaturas por semana:{' '}
+              {searchStats.weekly
+                .map(
+                  (week) =>
+                    `${formatDate(week.weekStart)}: ${week.count}`,
+                )
+                .join(' · ')}
+            </p>
+          )}
+        </section>
+      )}
+      </div>
+
+        </div>
 
       <footer className="footer">
         <span>Feito para deixar sua busca um pouco mais leve.</span>
