@@ -3147,3 +3147,423 @@ textarea:focus-visible,
     padding: 16px;
   }
 }
+
+/* Logo nova: alvo violeta com coração (public/logo.svg) */
+.brand-logo {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  border-radius: 11px;
+  box-shadow: 0 8px 22px #7c53d655;
+}
+
+@media (max-width: 560px) {
+  .brand-logo {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Nova logo + reorganização + acessibilidade                          */
+/* ------------------------------------------------------------------ */
+
+.skip-link {
+  position: absolute;
+  left: 16px;
+  top: -60px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: #7c53d6;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+  transition: top 0.2s ease;
+}
+
+.skip-link:focus-visible {
+  top: 12px;
+}
+
+/* Cabeçalho fixo com navegação por âncoras */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  min-height: 68px;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  padding: 10px 0;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+.main-nav {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  order: 3;
+  flex: 1 1 100%;
+  padding-bottom: 2px;
+}
+
+.main-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.main-nav a {
+  flex: 0 0 auto;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.main-nav a:hover,
+.main-nav a:focus-visible {
+  border-color: var(--accent);
+  background: var(--surface-elevated);
+}
+
+@media (min-width: 1024px) {
+  .main-nav {
+    order: initial;
+    flex: 1 1 auto;
+    justify-content: center;
+    overflow-x: visible;
+  }
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+}
+
+@media (max-width: 720px) {
+  .save-indicator {
+    display: none;
+  }
+}
+
+/* Âncoras não ficam escondidas atrás do cabeçalho fixo */
+.hero,
+.profile-section,
+.list-section,
+.study-plan-section,
+.stats-grid {
+  scroll-margin-top: 128px;
+}
+
+@media (min-width: 1024px) {
+  .hero,
+  .profile-section,
+  .list-section,
+  .study-plan-section,
+  .stats-grid {
+    scroll-margin-top: 88px;
+  }
+}
+
+/* Painéis de acompanhamento em grade */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .dashboard-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .dashboard-grid > section {
+    height: 100%;
+  }
+}
+
+.app-footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 48px 0 28px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.footer-logo {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+/* Painel de acessibilidade */
+.accessibility-menu {
+  position: relative;
+}
+
+.accessibility-toggle {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.accessibility-toggle:hover,
+.accessibility-toggle:focus-visible {
+  border-color: var(--accent);
+}
+
+.accessibility-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  z-index: 60;
+  width: min(320px, calc(100vw - 32px));
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface-elevated);
+  box-shadow: 0 18px 44px rgb(0 0 0 / 45%);
+}
+
+.accessibility-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 650;
+}
+
+.accessibility-font-controls {
+  display: flex;
+  gap: 6px;
+}
+
+.accessibility-font-controls button,
+.accessibility-option {
+  min-height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.accessibility-font-controls button {
+  min-width: 44px;
+  padding: 6px 10px;
+}
+
+.accessibility-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  text-align: left;
+}
+
+.accessibility-option span {
+  color: var(--accent);
+  font-size: 13px;
+}
+
+.accessibility-font-controls button:hover,
+.accessibility-option:hover {
+  border-color: var(--accent);
+}
+
+/* Alto contraste sobre o tema escuro */
+.a11y-high-contrast {
+  --ink: #ffffff;
+  --muted: #e8e4f5;
+  --purple: #d9c8ff;
+  --line: #8f83b8;
+  --surface: #171423;
+  --surface-elevated: #201b33;
+  --surface-inset: #100d1a;
+  --accent: #c9b3ff;
+}
+
+.a11y-high-contrast a,
+.a11y-high-contrast button,
+.a11y-high-contrast input,
+.a11y-high-contrast select,
+.a11y-high-contrast textarea {
+  border-width: 2px;
+}
+
+/* Destacar links e botões */
+.a11y-highlight-interactive a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.a11y-highlight-interactive button,
+.a11y-highlight-interactive a {
+  outline: 2px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  outline-offset: 2px;
+}
+
+/* Reduzir animações (preferência ou sistema) */
+.a11y-reduce-motion *,
+.a11y-reduce-motion *::before,
+.a11y-reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+html.a11y-reduce-motion {
+  scroll-behavior: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Foco visível consistente */
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Acessibilidade expandida: daltonismo, modo foco, alvos grandes */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.accessibility-group {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.accessibility-option-text {
+  display: grid;
+  gap: 2px;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.accessibility-option-text small {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 550;
+}
+
+.accessibility-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.accessibility-hint kbd {
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  font-weight: 700;
+}
+
+.accessibility-restore {
+  justify-content: center;
+}
+
+/* Paleta segura para daltonismo nos selos (azul/laranja/cinza) */
+.a11y-colorblind .match-high {
+  color: #9fd0ff;
+  background: #14304d;
+}
+
+.a11y-colorblind .match-summary:has(.match-high) {
+  border-left-color: #56b4e9;
+  background: #102636;
+}
+
+.a11y-colorblind .match-medium {
+  color: #ffc98a;
+  background: #3d2a10;
+}
+
+.a11y-colorblind .match-summary:has(.match-medium) {
+  border-left-color: #e69f00;
+  background: #2e2110;
+}
+
+.a11y-colorblind .save-dot {
+  background: #56b4e9;
+  box-shadow: 0 0 0 4px #56b4e926;
+}
+
+/* Modo foco: menos decoração, mais respiro para ler */
+.a11y-focus-mode {
+  line-height: 1.75;
+}
+
+.a11y-focus-mode .hero-source-note,
+.a11y-focus-mode .eyebrow,
+.a11y-focus-mode .save-indicator {
+  display: none;
+}
+
+.a11y-focus-mode section,
+.a11y-focus-mode .dashboard-grid {
+  margin-top: 40px;
+}
+
+.a11y-focus-mode p,
+.a11y-focus-mode li {
+  letter-spacing: 0.01em;
+}
+
+/* Alvos de toque/clique confortáveis nos controles principais */
+button,
+.main-nav a,
+.accessibility-toggle {
+  min-height: 44px;
+}
+
+.search-tag-remove {
+  min-width: 36px;
+  min-height: 36px;
+}
+
+input,
+select,
+textarea {
+  min-height: 44px;
+}

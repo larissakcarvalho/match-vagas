@@ -72,3 +72,17 @@ Ao anexar o currículo e confirmar as habilidades sugeridas (ou confirmar a impo
 ## Privacidade dos dados
 
 As candidaturas e o perfil (habilidades, cargos desejados e link do LinkedIn) são armazenados no `localStorage` do navegador e não são enviados a um servidor. O backup exportado é um arquivo local da própria pessoa, gerado e lido no navegador; como ele contém candidaturas, perfil e o currículo, guarde-o num lugar seguro e não o compartilhe. O currículo anexado fica no IndexedDB do navegador, também sem sair do aparelho: a leitura do texto, a importação da exportação do LinkedIn e a sugestão de habilidades acontecem localmente. O app não faz login no LinkedIn nem acessa a conta da pessoa. A carta de apresentação, a preparação para entrevista, o alerta de vagas novas, a comparação, a linha do tempo, a exportação em CSV e a meta semanal também são calculados e guardados localmente, sem IA externa. A compatibilidade de cada vaga é calculada localmente, comparando as habilidades reconhecidas no anúncio com as do perfil. Para Arbeitnow, Remote OK, Jobicy, RemoteJobs.org, We Work Remotely e Remotive, o navegador baixa os feeds e compara cargo e localidade localmente. Himalayas, Working Nomads e Jobspresso são baixados pelo endpoint `/api/sources`, que só repassa os feeds públicos dessas fontes, sem receber cargo, localidade ou qualquer dado pessoal. Para a Adzuna, o cargo e a localidade são enviados pelo backend à API oficial para buscar anúncios brasileiros; as credenciais ficam no backend. Os anúncios são vinculados às fontes originais, mas o app não verifica a legitimidade das empresas. Confira a vaga no canal oficial e nunca pague para participar de um processo seletivo.
+
+## Acessibilidade
+
+O Match Vagas foi pensado para ser usado por pessoas com diferentes deficiências. No botão **Acessibilidade** do cabeçalho dá para ajustar, com as preferências salvas no navegador:
+
+- **Tamanho da fonte** (diminuir, restaurar, aumentar), com o layout se reorganizando sem cortar conteúdo.
+- **Alto contraste** sobre o tema escuro.
+- **Cores para daltonismo**: selos de compatibilidade em azul/laranja. Os selos nunca dependem só de cor — sempre trazem texto ("Alta compatibilidade: 85%") e um símbolo distinto por faixa.
+- **Reduzir animações**: desliga transições e a rolagem suave; o padrão já respeita o `prefers-reduced-motion` do sistema.
+- **Destacar links e botões** com sublinhado e contorno reforçado.
+- **Modo foco**: menos elementos decorativos e mais espaçamento para ler com calma.
+- **Restaurar padrão** volta tudo ao original.
+
+Estrutura: link "Pular para o conteúdo", regiões da página identificadas (cabeçalho, navegação, conteúdo principal e rodapé), títulos em ordem, rótulos descritivos nos controles, foco sempre visível, alvos de toque confortáveis e anúncios de texto para leitor de tela quando a busca termina e quando ações são concluídas. A tabela de comparação de vagas usa cabeçalhos de linha e coluna. Tudo funciona por teclado, incluindo o atalho `/` para ir direto à busca e `Esc` para fechar painéis devolvendo o foco. Nenhuma informação é passada só por som — todo retorno é visual e textual. Ações destrutivas pedem confirmação antes.
