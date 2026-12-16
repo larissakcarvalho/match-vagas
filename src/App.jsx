@@ -43,6 +43,7 @@ import {
 } from './resumeStorage.js'
 import { getSkillLabel, SKILLS } from './skills.js'
 import { suggestSearchTags } from './searchTags.js'
+import { partitionRelatedJobs } from './relatedJobs.js'
 import './App.css'
 
 const FILTERS = [
@@ -294,7 +295,7 @@ function MatchControls({
   )
 }
 
-function JobResultCard({ job, match, onTrack }) {
+function JobResultCard({ job, match, suggestionReasons = [], onTrack }) {
   return (
     <article className="job-result-card">
       <div className="job-result-topline">
@@ -326,6 +327,12 @@ function JobResultCard({ job, match, onTrack }) {
         </div>
       )}
       <MatchBadge match={match} />
+      {suggestionReasons.length > 0 && (
+        <p className="suggestion-reasons">
+          <strong>Por que pode interessar:</strong>{' '}
+          {suggestionReasons.join(' · ')}
+        </p>
+      )}
       <div className="job-result-actions">
         <a
           className="job-open-link"
@@ -443,6 +450,10 @@ function App() {
   const [jobResults, setJobResults] = useState([])
   const [jobSources, setJobSources] = useState([])
   const [visibleJobCount, setVisibleJobCount] = useState(20)
+  const [visibleRelatedCount, setVisibleRelatedCount] = useState(10)
+  // null = segue o padrão (aberto sem filtro de nota, fechado com filtro);
+  // true/false = escolha explícita da pessoa no botão mostrar/esconder.
+  const [relatedExpandedOverride, setRelatedExpandedOverride] = useState(null)
   const [hasSearched, setHasSearched] = useState(false)
   const [isSearching, setIsSearching] = useState(false)
   const [onlineSearchError, setOnlineSearchError] = useState('')
@@ -503,7 +514,8 @@ function App() {
     }
   }, [])
 
-  const hasProfile = profile.skills.length > 0
+  const hasProfile =
+    profile.skills.length > 0 || profile.desiredRoles.length > 0
   const applicationMatches = useMemo(() => {
     if (!hasProfile) return new Map()
     return new Map(
@@ -556,9 +568,16 @@ function App() {
     )
   }, [jobResults, profile, hasProfile])
   const jobScore = (job) => jobMatches.get(job.id)?.score ?? null
+  // Vagas de compatibilidade parcial saem da lista principal e viram
+  // sugestões em área própria ("Também podem interessar"); assim o filtro
+  // de nota mínima não as esconde nem as conta como escondidas.
+  const { primary: primaryJobs, suggestions: relatedJobs } = hasProfile
+    ? partitionRelatedJobs(jobResults, (job) => jobMatches.get(job.id), profile)
+    : { primary: jobResults, suggestions: [] }
   const { visible: scoredJobs, hiddenCount: hiddenJobCount } = hasProfile
-    ? filterByMinScore(jobResults, jobScore, jobMinScore)
-    : { visible: jobResults, hiddenCount: 0 }
+    ? filterByMinScore(primaryJobs, jobScore, jobMinScore)
+    : { visible: primaryJobs, hiddenCount: 0 }
+  const relatedExpanded = relatedExpandedOverride ?? jobMinScore === 0
   const visibleJobs =
     hasProfile && jobSort === 'match'
       ? sortByMatchScore(scoredJobs, jobScore)
@@ -900,6 +919,8 @@ function App() {
     setJobResults([])
     setJobSources([])
     setVisibleJobCount(20)
+    setVisibleRelatedCount(10)
+    setRelatedExpandedOverride(null)
     setOnlineSearchError('')
 
     try {
@@ -1154,10 +1175,13 @@ function App() {
               onClearMinScore={() => {
                 setJobMinScore(0)
                 setVisibleJobCount(20)
+                setRelatedExpandedOverride(null)
               }}
               onMinScoreChange={(value) => {
                 setJobMinScore(value)
                 setVisibleJobCount(20)
+                setRelatedExpandedOverride(null)
+                setVisibleRelatedCount(10)
               }}
               onSortChange={(value) => {
                 setJobSort(value)
@@ -1202,7 +1226,10 @@ function App() {
               <span className="empty-icon">
                 <Icon name="search" />
               </span>
-              <h3>Nenhuma vaga atinge a compatibilidade mínima escolhida.</h3>
+              <h3>
+                Nenhuma vaga principal atinge a compatibilidade mínima
+                escolhida.
+              </h3>
               <p>
                 {hiddenJobCount}{' '}
                 {hiddenJobCount === 1
@@ -1237,6 +1264,64 @@ function App() {
                   ? 'Tente novamente mais tarde ou confira os sites das fontes.'
                   : 'Tente outras palavras-chave ou remova a localidade.'}
               </p>
+            </div>
+          )}
+
+          {!isSearching && relatedJobs.length > 0 && (
+            <div className="related-jobs">
+              <div className="related-jobs-heading">
+                <div>
+                  <h3 id="related-jobs-title">Também podem interessar</h3>
+                  <p>
+                    {relatedJobs.length}{' '}
+                    {relatedJobs.length === 1
+                      ? 'vaga com compatibilidade parcial'
+                      : 'vagas com compatibilidade parcial'}{' '}
+                    com seu perfil
+                    {jobMinScore > 0 &&
+                      ', abaixo do filtro de compatibilidade escolhido'}
+                    . A nota continua sendo a real — são sugestões para você
+                    não perder oportunidades próximas do seu perfil.
+                  </p>
+                </div>
+                <button
+                  aria-controls="related-jobs-list"
+                  aria-expanded={relatedExpanded}
+                  className="related-jobs-toggle"
+                  onClick={() => setRelatedExpandedOverride(!relatedExpanded)}
+                  type="button"
+                >
+                  {relatedExpanded ? 'Esconder sugestões' : 'Mostrar sugestões'}
+                </button>
+              </div>
+              {relatedExpanded && (
+                <>
+                  <div className="job-results-grid" id="related-jobs-list">
+                    {relatedJobs
+                      .slice(0, visibleRelatedCount)
+                      .map(({ item: job, match, reasons }) => (
+                        <JobResultCard
+                          job={job}
+                          key={job.id}
+                          match={match}
+                          onTrack={openTrackJob}
+                          suggestionReasons={reasons}
+                        />
+                      ))}
+                  </div>
+                  {visibleRelatedCount < relatedJobs.length && (
+                    <button
+                      className="show-more-button"
+                      onClick={() =>
+                        setVisibleRelatedCount((count) => count + 10)
+                      }
+                      type="button"
+                    >
+                      Mostrar mais sugestões
+                    </button>
+                  )}
+                </>
+              )}
             </div>
           )}
 
