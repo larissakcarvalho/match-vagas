@@ -4,8 +4,11 @@ import {
   filterJobs,
   parseArbeitnowJobs,
   parseAdzunaJobs,
+  parseHimalayasJobs,
   parseJobicyJobs,
   parseRemoteJobsOrgJobs,
+  parseRemotiveJobs,
+  parseWorkingNomadsJobs,
   parseRemoteOkJobs,
   parseWeWorkRemotelyFeed,
   searchJobs,
@@ -273,6 +276,9 @@ test('rejects unexpected public feed response shapes', () => {
   assert.throws(() => parseRemoteOkJobs({}), /formato inesperado/)
   assert.throws(() => parseJobicyJobs({}), /formato inesperado/)
   assert.throws(() => parseRemoteJobsOrgJobs({}), /formato inesperado/)
+  assert.throws(() => parseRemotiveJobs({}), /formato inesperado/)
+  assert.throws(() => parseHimalayasJobs({}), /formato inesperado/)
+  assert.throws(() => parseWorkingNomadsJobs({}), /formato inesperado/)
   assert.throws(() => parseWeWorkRemotelyFeed('<rss />', null), /interpretar/)
   assert.throws(
     () =>
@@ -310,7 +316,7 @@ test('reports feed failures instead of hiding them', async () => {
   }))
 
   assert.deepEqual(result.jobs, [])
-  assert.equal(result.sources.length, 6)
+  assert.equal(result.sources.length, 9)
   assert.ok(result.sources.every((source) => source.status === 'error'))
   assert.ok(result.sources.every((source) => /503/.test(source.error)))
 })
@@ -333,4 +339,98 @@ test('shows the Adzuna setup message returned by the backend', async () => {
 
   const adzuna = result.sources.find((source) => source.id === 'adzuna')
   assert.match(adzuna.error, /ADZUNA_APP_ID/)
+})
+
+test('normalizes Remotive listings with source credit', () => {
+  const jobs = parseRemotiveJobs({
+    jobs: [
+      {
+        id: 2069746,
+        title: 'Full-Stack Engineer',
+        company_name: 'Empresa H',
+        category: 'Software Development',
+        tags: ['react', 'node'],
+        job_type: 'full_time',
+        publication_date: '2026-12-14T20:34:41',
+        candidate_required_location: 'Latin America',
+        description: '<p>Build web apps.</p>',
+        url: 'https://remotive.com/remote-jobs/software-development/full-stack-2069746',
+      },
+      {
+        id: 1,
+        title: 'Fake listing',
+        company_name: 'Empresa X',
+        url: 'https://example.com/job/1',
+      },
+    ],
+  })
+
+  assert.equal(jobs.length, 1)
+  assert.equal(jobs[0].sourceName, 'Remotive')
+  assert.equal(jobs[0].location, 'Latin America')
+  assert.equal(jobs[0].remote, true)
+  assert.equal(jobs[0].jobType, 'full time')
+  assert.deepEqual(jobs[0].tags, ['Software Development', 'react', 'node'])
+})
+
+test('normalizes Himalayas listings and excludes expired jobs', () => {
+  const jobs = parseHimalayasJobs({
+    jobs: [
+      {
+        title: 'Frontend Developer',
+        companyName: 'Empresa I',
+        employmentType: 'Full Time',
+        seniority: ['Mid-level'],
+        locationRestrictions: ['Brazil', 'Argentina'],
+        categories: ['Frontend-Developer'],
+        description: '<p>React apps.</p>',
+        pubDate: 1796293885,
+        expiryDate: 4102444800,
+        guid: 'https://himalayas.app/companies/empresa-i/jobs/frontend-developer',
+      },
+      {
+        title: 'Expired Developer',
+        companyName: 'Empresa J',
+        expiryDate: 1577836800,
+        guid: 'https://himalayas.app/companies/empresa-j/jobs/expired',
+      },
+      {
+        title: 'Worldwide Developer',
+        companyName: 'Empresa K',
+        locationRestrictions: [],
+        guid: 'https://himalayas.app/companies/empresa-k/jobs/worldwide',
+      },
+    ],
+  })
+
+  assert.equal(jobs.length, 2)
+  assert.equal(jobs[0].sourceName, 'Himalayas')
+  assert.equal(jobs[0].location, 'Brazil, Argentina')
+  assert.deepEqual(jobs[0].tags, ['Frontend Developer', 'Mid-level'])
+  assert.equal(jobs[1].location, 'Remoto')
+})
+
+test('normalizes Working Nomads listings with Latin America locations', () => {
+  const jobs = parseWorkingNomadsJobs([
+    {
+      url: 'https://www.workingnomads.com/job/go/2101778/',
+      title: 'Customer Success Specialist',
+      company_name: 'Empresa L',
+      category_name: 'Customer Success',
+      tags: 'communication, english, crm',
+      location: 'Latin America',
+      pub_date: '2026-12-16T02:51:56-05:00',
+      description: '<p>Support customers.</p>',
+    },
+  ])
+
+  assert.equal(jobs.length, 1)
+  assert.equal(jobs[0].sourceName, 'Working Nomads')
+  assert.equal(jobs[0].location, 'Latin America')
+  assert.deepEqual(jobs[0].tags, [
+    'Customer Success',
+    'communication',
+    'english',
+    'crm',
+  ])
 })

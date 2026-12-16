@@ -1137,7 +1137,7 @@ function App() {
           </p>
           <p className="hero-source-note">
             Resultados de Arbeitnow, Remote OK, Jobicy, RemoteJobs.org, We Work
-            Remotely e Adzuna Brasil.
+            Remotely, Adzuna Brasil, Remotive, Himalayas e Working Nomads.
           </p>
         </div>
         <aside className="job-search-panel">

@@ -8,6 +8,9 @@ const SOURCE_HOSTS = {
   remotejobs: 'remotejobs.org',
   weworkremotely: 'weworkremotely.com',
   adzuna: 'adzuna.com.br',
+  remotive: 'remotive.com',
+  himalayas: 'himalayas.app',
+  workingnomads: 'workingnomads.com',
 }
 
 function safeHttpsUrl(value, sourceId) {
@@ -264,6 +267,96 @@ export function parseAdzunaJobs(payload) {
     .filter(Boolean)
 }
 
+export function parseRemotiveJobs(payload) {
+  if (!Array.isArray(payload?.jobs)) {
+    throw new Error('A resposta da Remotive está em formato inesperado.')
+  }
+
+  return payload.jobs
+    .filter((job) => job && typeof job === 'object')
+    .map((job) =>
+      normalizeJob({
+        id: `remotive:${job.id}`,
+        title: job.title,
+        company: job.company_name,
+        location: job.candidate_required_location || 'Remoto',
+        remote: true,
+        tags: [job.category, ...stringList(job.tags)],
+        jobType: String(job.job_type || '').replace(/_/g, ' '),
+        postedAt: job.publication_date,
+        description: job.description,
+        sourceId: 'remotive',
+        sourceName: 'Remotive',
+        sourceUrl: job.url,
+      }),
+    )
+    .filter(Boolean)
+}
+
+export function parseHimalayasJobs(payload) {
+  if (!Array.isArray(payload?.jobs)) {
+    throw new Error('A resposta da Himalayas está em formato inesperado.')
+  }
+
+  return payload.jobs
+    .filter((job) => job && typeof job === 'object')
+    .map((job) =>
+      normalizeJob({
+        id: `himalayas:${job.guid || job.applicationLink}`,
+        title: job.title,
+        company: job.companyName,
+        location: stringList(job.locationRestrictions).join(', ') || 'Remoto',
+        remote: true,
+        tags: [
+          ...stringList(job.categories).map((category) =>
+            category.replace(/-/g, ' '),
+          ),
+          ...stringList(job.seniority),
+        ],
+        jobType: job.employmentType,
+        postedAt: job.pubDate,
+        expiresAt: job.expiryDate,
+        description: job.description || job.excerpt,
+        sourceId: 'himalayas',
+        sourceName: 'Himalayas',
+        sourceUrl: job.guid || job.applicationLink,
+      }),
+    )
+    .filter(Boolean)
+    .filter((job) => !job.expiresAt || Date.parse(job.expiresAt) > Date.now())
+}
+
+export function parseWorkingNomadsJobs(payload) {
+  if (!Array.isArray(payload)) {
+    throw new Error('A resposta da Working Nomads está em formato inesperado.')
+  }
+
+  return payload
+    .filter((job) => job && typeof job === 'object')
+    .map((job) =>
+      normalizeJob({
+        id: `workingnomads:${job.url}`,
+        title: job.title,
+        company: job.company_name,
+        location: job.location || 'Remoto',
+        remote: true,
+        tags: [
+          job.category_name,
+          ...String(job.tags || '')
+            .split(',')
+            .map((tag) => tag.trim())
+            .filter(Boolean),
+        ],
+        postedAt: job.pub_date,
+        description: job.description,
+        sourceId: 'workingnomads',
+        sourceName: 'Working Nomads',
+        sourceUrl: job.url,
+      }),
+    )
+    .filter(Boolean)
+}
+
 const SOURCES = [
   {
     id: 'arbeitnow',
@@ -313,6 +406,31 @@ const SOURCES = [
     cacheKey: (query, location) =>
       `adzuna:${normalizeText(query)}:${normalizeText(location)}`,
     parse: parseAdzunaJobs,
+  },
+  {
+    id: 'remotive',
+    name: 'Remotive',
+    website: 'https://remotive.com/',
+    buildUrl: (query) => {
+      const params = new URLSearchParams({ search: query, limit: '50' })
+      return `https://remotive.com/api/remote-jobs?${params.toString()}`
+    },
+    cacheKey: (query) => `remotive:${normalizeText(query)}`,
+    parse: parseRemotiveJobs,
+  },
+  {
+    id: 'himalayas',
+    name: 'Himalayas',
+    website: 'https://himalayas.app/',
+    api: '/api/sources?source=himalayas',
+    parse: parseHimalayasJobs,
+  },
+  {
+    id: 'workingnomads',
+    name: 'Working Nomads',
+    website: 'https://www.workingnomads.com/',
+    api: '/api/sources?source=workingnomads',
+    parse: parseWorkingNomadsJobs,
   },
 ]
 
@@ -399,7 +517,6 @@ async function loadProvider(source, fetcher, query, location) {
     const response = await fetcher(url, { signal: controller.signal })
     if (!response.ok) {
       if (
-        source.id === 'adzuna' &&
         response.headers?.get('content-type')?.includes('application/json')
       ) {
         const payload = await response.json()
