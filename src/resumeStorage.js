@@ -4,6 +4,8 @@ import { isValidResumeMeta } from './resume.js'
 // sai do aparelho: nada aqui faz requisição de rede. Este módulo só roda
 // no navegador; os testes em Node usam apenas resume.js.
 
+// A chave mantém o nome antigo do app (Trilha de Vagas) por
+// compatibilidade: renomear apagaria os dados já salvos no navegador.
 const DATABASE_NAME = 'trilha-de-vagas'
 const DATABASE_VERSION = 1
 const STORE_NAME = 'resume'

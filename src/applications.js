@@ -3,6 +3,8 @@ import {
   normalizeResumeReference,
 } from './resume.js'
 
+// A chave mantém o nome antigo do app (Trilha de Vagas) por
+// compatibilidade: renomear apagaria os dados já salvos no navegador.
 export const STORAGE_KEY = 'trilha-de-vagas.applications.v1'
 
 export const APPLICATION_STATUSES = [
@@ -28,6 +30,10 @@ function isValidApplication(application) {
     typeof application.appliedAt === 'string' &&
     typeof application.url === 'string' &&
     typeof application.notes === 'string' &&
+    // Descrição da vaga é opcional: candidaturas salvas antes da Fase 3
+    // não têm o campo e continuam válidas.
+    (application.description === undefined ||
+      typeof application.description === 'string') &&
     // Currículo usado é opcional: candidaturas salvas antes da Fase 2
     // não têm o campo e continuam válidas.
     isValidResumeReference(application.resume) &&
@@ -50,6 +56,8 @@ export function createApplication(
   const appliedAt = fields.appliedAt.trim()
   const url = fields.url.trim()
   const notes = fields.notes.trim()
+  const description =
+    typeof fields.description === 'string' ? fields.description.trim() : ''
 
   if (!title || !company) {
     throw new Error('Preencha o cargo e o nome da empresa.')
@@ -74,6 +82,7 @@ export function createApplication(
     appliedAt,
     url,
     notes,
+    ...(description ? { description } : {}),
     ...(resume ? { resume } : {}),
     createdAt,
     updatedAt: now.toISOString(),
@@ -89,6 +98,7 @@ export function filterApplications(applications, query = '', status = 'all') {
       application.title,
       application.company,
       application.notes,
+      application.description,
       application.resume?.name,
       APPLICATION_STATUSES.find((item) => item.id === application.status)?.label,
     ]

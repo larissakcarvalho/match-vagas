@@ -16,6 +16,12 @@ import {
 } from './profile.js'
 import { matchJob } from './match.js'
 import {
+  countHighMatches,
+  filterByMinScore,
+  MIN_SCORE_OPTIONS,
+  sortByMatchScore,
+} from './ranking.js'
+import {
   normalizeLinkedInUrl,
   parseLinkedInImportFiles,
   suggestFromLinkedInImport,
@@ -36,6 +42,7 @@ import {
   saveResumeFile,
 } from './resumeStorage.js'
 import { getSkillLabel, SKILLS } from './skills.js'
+import { suggestSearchTags } from './searchTags.js'
 import './App.css'
 
 const FILTERS = [
@@ -53,8 +60,11 @@ const EMPTY_FORM = {
   status: 'saved',
   appliedAt: '',
   url: '',
+  description: '',
   notes: '',
 }
+
+const MAX_DESCRIPTION_LENGTH = 5000
 
 function getInitialState() {
   try {
@@ -220,6 +230,70 @@ function MatchBadge({ match }) {
   )
 }
 
+function MatchControls({
+  idPrefix,
+  sort,
+  onSortChange,
+  sortOptions,
+  minScore,
+  onMinScoreChange,
+  highCount,
+  highLabel,
+  hiddenCount,
+  onClearMinScore,
+}) {
+  return (
+    <div className="match-controls">
+      <label className="match-control-field" htmlFor={`${idPrefix}-sort`}>
+        <span>Ordenar por</span>
+        <select
+          id={`${idPrefix}-sort`}
+          onChange={(event) => onSortChange(event.target.value)}
+          value={sort}
+        >
+          {sortOptions.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="match-control-field" htmlFor={`${idPrefix}-min-score`}>
+        <span>Compatibilidade mínima</span>
+        <select
+          id={`${idPrefix}-min-score`}
+          onChange={(event) => onMinScoreChange(Number(event.target.value))}
+          value={minScore}
+        >
+          {MIN_SCORE_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p aria-live="polite" className="match-controls-summary">
+        <strong>{highCount}</strong> {highLabel}
+        {hiddenCount > 0 && (
+          <>
+            {' · '}
+            {hiddenCount}{' '}
+            {hiddenCount === 1 ? 'item escondido' : 'itens escondidos'} pelo
+            filtro de compatibilidade.{' '}
+            <button
+              className="match-clear-filter"
+              onClick={onClearMinScore}
+              type="button"
+            >
+              Limpar filtro
+            </button>
+          </>
+        )}
+      </p>
+    </div>
+  )
+}
+
 function JobResultCard({ job, match, onTrack }) {
   return (
     <article className="job-result-card">
@@ -313,6 +387,12 @@ function ApplicationCard({ application, match, onEdit, onDelete }) {
         {application.notes && (
           <p className="application-notes">{application.notes}</p>
         )}
+        {application.description && (
+          <details className="application-description">
+            <summary>Descrição da vaga</summary>
+            <p>{application.description}</p>
+          </details>
+        )}
         {application.resume && (
           <p className="application-resume">
             <Icon name="file" />
@@ -353,6 +433,11 @@ function App() {
   const [canPersist, setCanPersist] = useState(initialState.canPersist)
   const [search, setSearch] = useState('')
   const [activeFilter, setActiveFilter] = useState('all')
+  const [applicationSort, setApplicationSort] = useState('recent')
+  const [applicationMinScore, setApplicationMinScore] = useState(0)
+  const [jobSort, setJobSort] = useState('relevance')
+  const [jobMinScore, setJobMinScore] = useState(0)
+  const [dismissedSearchTags, setDismissedSearchTags] = useState([])
   const [onlineQuery, setOnlineQuery] = useState('')
   const [onlineLocation, setOnlineLocation] = useState('')
   const [jobResults, setJobResults] = useState([])
@@ -418,16 +503,46 @@ function App() {
     }
   }, [])
 
-  const visibleApplications = useMemo(
-    () =>
-      filterApplications(applications, search, activeFilter).sort(
-        (first, second) =>
-          new Date(second.updatedAt).getTime() -
-          new Date(first.updatedAt).getTime(),
-      ),
+  const hasProfile = profile.skills.length > 0
+  const applicationMatches = useMemo(() => {
+    if (!hasProfile) return new Map()
+    return new Map(
+      applications.map((application) => [
+        application.id,
+        matchJob(profile, {
+          title: application.title,
+          description: `${application.description ?? ''} ${application.notes}`,
+        }),
+      ]),
+    )
+  }, [applications, profile, hasProfile])
+  const filteredApplications = useMemo(
+    () => filterApplications(applications, search, activeFilter),
     [applications, search, activeFilter],
   )
-  const hasProfile = profile.skills.length > 0
+  const applicationScore = (application) =>
+    applicationMatches.get(application.id)?.score ?? null
+  const {
+    visible: scoredApplications,
+    hiddenCount: hiddenApplicationCount,
+  } = hasProfile
+    ? filterByMinScore(
+        filteredApplications,
+        applicationScore,
+        applicationMinScore,
+      )
+    : { visible: filteredApplications, hiddenCount: 0 }
+  const visibleApplications =
+    hasProfile && applicationSort === 'match'
+      ? sortByMatchScore(scoredApplications, applicationScore)
+      : [...scoredApplications].sort(
+          (first, second) =>
+            new Date(second.updatedAt).getTime() -
+            new Date(first.updatedAt).getTime(),
+        )
+  const highMatchApplicationCount = hasProfile
+    ? countHighMatches(filteredApplications, applicationScore)
+    : 0
   const jobMatches = useMemo(() => {
     if (!hasProfile) return new Map()
     return new Map(
@@ -440,6 +555,20 @@ function App() {
       ]),
     )
   }, [jobResults, profile, hasProfile])
+  const jobScore = (job) => jobMatches.get(job.id)?.score ?? null
+  const { visible: scoredJobs, hiddenCount: hiddenJobCount } = hasProfile
+    ? filterByMinScore(jobResults, jobScore, jobMinScore)
+    : { visible: jobResults, hiddenCount: 0 }
+  const visibleJobs =
+    hasProfile && jobSort === 'match'
+      ? sortByMatchScore(scoredJobs, jobScore)
+      : scoredJobs
+  const highMatchJobCount = hasProfile
+    ? countHighMatches(jobResults, jobScore)
+    : 0
+  const searchTags = suggestSearchTags(profile).filter(
+    (tag) => !dismissedSearchTags.includes(tag),
+  )
   const stats = getDashboardStats(applications)
   const editingApplication = applications.find(
     (application) => application.id === editingId,
@@ -715,6 +844,7 @@ function App() {
       status: application.status,
       appliedAt: application.appliedAt,
       url: application.url,
+      description: application.description ?? '',
       notes: application.notes,
     })
     setFormError('')
@@ -762,8 +892,7 @@ function App() {
     }
   }
 
-  async function handleOnlineSearch(event) {
-    event.preventDefault()
+  async function runOnlineSearch(query, location) {
     const requestId = searchRequestRef.current + 1
     searchRequestRef.current = requestId
     setHasSearched(true)
@@ -774,7 +903,7 @@ function App() {
     setOnlineSearchError('')
 
     try {
-      const result = await searchJobs(onlineQuery, onlineLocation)
+      const result = await searchJobs(query, location)
       if (requestId !== searchRequestRef.current) return
       setJobResults(result.jobs)
       setJobSources(result.sources)
@@ -790,6 +919,16 @@ function App() {
     }
   }
 
+  function handleOnlineSearch(event) {
+    event.preventDefault()
+    runOnlineSearch(onlineQuery, onlineLocation)
+  }
+
+  function handleSearchTagClick(tag) {
+    setOnlineQuery(tag)
+    runOnlineSearch(tag, onlineLocation)
+  }
+
   function openTrackJob(job) {
     setEditingId(null)
     setForm({
@@ -797,6 +936,10 @@ function App() {
       title: job.title.slice(0, 100),
       company: job.company.slice(0, 100),
       url: job.sourceUrl,
+      description: job.searchText
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, MAX_DESCRIPTION_LENGTH),
       notes: `Encontrada em ${job.sourceName}.`,
     })
     setFormError('')
@@ -821,12 +964,12 @@ function App() {
   return (
     <main className="app-shell">
       <header className="topbar">
-        <a aria-label="Trilha de Vagas, início" className="brand" href="#">
+        <a aria-label="Match Vagas, início" className="brand" href="#">
           <span className="brand-mark">
             <Icon name="briefcase" />
           </span>
           <span>
-            trilha<span className="brand-accent"> de vagas</span>
+            match<span className="brand-accent"> vagas</span>
           </span>
         </a>
         <div
@@ -892,6 +1035,41 @@ function App() {
               {isSearching ? 'Buscando vagas...' : 'Buscar vagas'}
             </button>
           </form>
+          {searchTags.length > 0 ? (
+            <div className="search-tags">
+              <p className="search-tags-label">
+                Buscas sugeridas pelo seu perfil:
+              </p>
+              <ul className="search-tags-list">
+                {searchTags.map((tag) => (
+                  <li className="search-tag" key={tag}>
+                    <button
+                      className="search-tag-button"
+                      onClick={() => handleSearchTagClick(tag)}
+                      type="button"
+                    >
+                      {tag}
+                    </button>
+                    <button
+                      aria-label={`Remover sugestão ${tag}`}
+                      className="search-tag-remove"
+                      onClick={() =>
+                        setDismissedSearchTags((current) => [...current, tag])
+                      }
+                      type="button"
+                    >
+                      <Icon name="close" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <p className="search-tags-hint">
+              Preencha <a href="#meu-perfil">Meu perfil</a> ou anexe seu
+              currículo para receber sugestões de busca feitas para você.
+            </p>
+          )}
           {onlineSearchError && (
             <p className="form-error" role="alert">
               {onlineSearchError}
@@ -962,10 +1140,41 @@ function App() {
             </p>
           )}
 
-          {!isSearching && jobResults.length > 0 && (
+          {!isSearching && jobResults.length > 0 && hasProfile && (
+            <MatchControls
+              highCount={highMatchJobCount}
+              highLabel={
+                highMatchJobCount === 1
+                  ? 'vaga com alta compatibilidade (70%+) nesta busca'
+                  : 'vagas com alta compatibilidade (70%+) nesta busca'
+              }
+              hiddenCount={hiddenJobCount}
+              idPrefix="job"
+              minScore={jobMinScore}
+              onClearMinScore={() => {
+                setJobMinScore(0)
+                setVisibleJobCount(20)
+              }}
+              onMinScoreChange={(value) => {
+                setJobMinScore(value)
+                setVisibleJobCount(20)
+              }}
+              onSortChange={(value) => {
+                setJobSort(value)
+                setVisibleJobCount(20)
+              }}
+              sort={jobSort}
+              sortOptions={[
+                { value: 'relevance', label: 'Relevância da busca' },
+                { value: 'match', label: 'Maior compatibilidade' },
+              ]}
+            />
+          )}
+
+          {!isSearching && visibleJobs.length > 0 && (
             <>
               <div className="job-results-grid">
-                {jobResults.slice(0, visibleJobCount).map((job) => (
+                {visibleJobs.slice(0, visibleJobCount).map((job) => (
                   <JobResultCard
                     job={job}
                     key={job.id}
@@ -974,7 +1183,7 @@ function App() {
                   />
                 ))}
               </div>
-              {visibleJobCount < jobResults.length && (
+              {visibleJobCount < visibleJobs.length && (
                 <button
                   className="show-more-button"
                   onClick={() =>
@@ -986,6 +1195,29 @@ function App() {
                 </button>
               )}
             </>
+          )}
+
+          {!isSearching && jobResults.length > 0 && visibleJobs.length === 0 && (
+            <div className="search-empty-state">
+              <span className="empty-icon">
+                <Icon name="search" />
+              </span>
+              <h3>Nenhuma vaga atinge a compatibilidade mínima escolhida.</h3>
+              <p>
+                {hiddenJobCount}{' '}
+                {hiddenJobCount === 1
+                  ? 'vaga ficou escondida'
+                  : 'vagas ficaram escondidas'}{' '}
+                pelo filtro.{' '}
+                <button
+                  className="match-clear-filter"
+                  onClick={() => setJobMinScore(0)}
+                  type="button"
+                >
+                  Limpar filtro
+                </button>
+              </p>
+            </div>
           )}
 
           {!isSearching && jobResults.length === 0 && (
@@ -1442,6 +1674,27 @@ function App() {
               value={search}
             />
           </label>
+          {hasProfile && applications.length > 0 && (
+            <MatchControls
+              highCount={highMatchApplicationCount}
+              highLabel={
+                highMatchApplicationCount === 1
+                  ? 'oportunidade com alta compatibilidade (70%+) nos filtros atuais'
+                  : 'oportunidades com alta compatibilidade (70%+) nos filtros atuais'
+              }
+              hiddenCount={hiddenApplicationCount}
+              idPrefix="application"
+              minScore={applicationMinScore}
+              onClearMinScore={() => setApplicationMinScore(0)}
+              onMinScoreChange={setApplicationMinScore}
+              onSortChange={setApplicationSort}
+              sort={applicationSort}
+              sortOptions={[
+                { value: 'recent', label: 'Atualizadas recentemente' },
+                { value: 'match', label: 'Maior compatibilidade' },
+              ]}
+            />
+          )}
           <div aria-label="Filtrar por status" className="filter-list">
             {FILTERS.map((filter) => (
               <button
@@ -1468,14 +1721,7 @@ function App() {
               <ApplicationCard
                 application={application}
                 key={application.id}
-                match={
-                  hasProfile
-                    ? matchJob(profile, {
-                        title: application.title,
-                        description: application.notes,
-                      })
-                    : undefined
-                }
+                match={applicationMatches.get(application.id)}
                 onDelete={handleDelete}
                 onEdit={openEditForm}
               />
@@ -1494,7 +1740,10 @@ function App() {
             <p>
               {applications.length === 0
                 ? 'Salve uma oportunidade para acompanhar o processo seletivo em um só lugar.'
-                : 'Tente outra busca ou escolha um filtro diferente.'}
+                : hiddenApplicationCount > 0 &&
+                    visibleApplications.length === 0
+                  ? `${hiddenApplicationCount} ${hiddenApplicationCount === 1 ? 'oportunidade ficou escondida' : 'oportunidades ficaram escondidas'} pelo filtro de compatibilidade mínima. Limpe o filtro para vê-las.`
+                  : 'Tente outra busca ou escolha um filtro diferente.'}
             </p>
             {applications.length === 0 && (
               <button
@@ -1609,6 +1858,21 @@ function App() {
                 placeholder="https://..."
                 type="url"
                 value={form.url}
+              />
+            </label>
+            <label className="form-field form-full">
+              <span>Descrição da vaga (opcional)</span>
+              <textarea
+                maxLength={MAX_DESCRIPTION_LENGTH}
+                onChange={(event) =>
+                  setForm((current) => ({
+                    ...current,
+                    description: event.target.value,
+                  }))
+                }
+                placeholder="Cole aqui o texto do anúncio: é ele que alimenta o cálculo de compatibilidade com seu perfil..."
+                rows="5"
+                value={form.description}
               />
             </label>
             <label className="form-field form-full">
