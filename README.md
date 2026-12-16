@@ -7,7 +7,7 @@ Um painel simples para encontrar vagas que combinam com o seu perfil, organizar 
 
 ## Funcionalidades
 
-- Busca vagas reais nos feeds públicos do [Arbeitnow](https://www.arbeitnow.com/), [Remote OK](https://remoteok.com/), [Jobicy](https://jobicy.com/), [RemoteJobs.org](https://remotejobs.org/), [We Work Remotely](https://weworkremotely.com/) e [Adzuna Brasil](https://www.adzuna.com.br/).
+- Busca vagas reais nos feeds públicos do [Arbeitnow](https://www.arbeitnow.com/), [Remote OK](https://remoteok.com/), [Jobicy](https://jobicy.com/), [RemoteJobs.org](https://remotejobs.org/), [We Work Remotely](https://weworkremotely.com/), [Adzuna Brasil](https://www.adzuna.com.br/), [Remotive](https://remotive.com/), [Himalayas](https://himalayas.app/) e [Working Nomads](https://www.workingnomads.com/), [Hacker News (Who is hiring)](https://news.ycombinator.com/) e [Jobspresso](https://jobspresso.co/) — 11 fontes no total.
 - Exibe cargo, empresa, localidade, modalidade, data e competências, com link para o anúncio na fonte original.
 - Permite adicionar uma vaga encontrada ao painel de candidaturas com os dados preenchidos.
 - Cadastro e edição de vagas com cargo, empresa, status, data, link, descrição do anúncio e anotações. Ao acompanhar uma vaga da busca, a descrição dela vem preenchida automaticamente.
@@ -25,7 +25,7 @@ Um painel simples para encontrar vagas que combinam com o seu perfil, organizar 
 - Salvamento automático no navegador, sem conta ou servidor.
 - Layout responsivo e formulário acessível por teclado.
 
-As fontes não representam todas as vagas da internet: o app pesquisa os lotes recentes disponibilizados pelas APIs e pelo feed RSS. O Arbeitnow tem foco principalmente na Alemanha e Europa; Remote OK, Jobicy, RemoteJobs.org e We Work Remotely publicam oportunidades remotas; a Adzuna pesquisa anúncios no Brasil.
+As fontes não representam todas as vagas da internet: o app pesquisa os lotes recentes disponibilizados pelas APIs e pelo feed RSS. O Arbeitnow tem foco principalmente na Alemanha e Europa; Remote OK, Jobicy, RemoteJobs.org, We Work Remotely, Remotive, Himalayas, Working Nomads, Hacker News (thread mensal "Who is hiring") e Jobspresso publicam oportunidades remotas (várias aceitam América Latina); a Adzuna pesquisa anúncios no Brasil. Himalayas, Working Nomads e Jobspresso não liberam CORS para o navegador, então o app consulta esses feeds pelo endpoint `/api/sources` (função serverless na Vercel e middleware local do Vite), sem chave e sem enviar dados da pessoa usuária.
 
 ## Configurar a API da Adzuna
 
@@ -52,6 +52,10 @@ npm run lint
 npm run build
 ```
 
+## Fluxo unificado currículo → busca
+
+Ao anexar o currículo e confirmar as habilidades sugeridas (ou confirmar a importação do LinkedIn), o app rola até a busca, preenche a tag mais relevante do perfil e dispara a busca automaticamente, com aviso "Buscando vagas para o seu perfil". Ao abrir o app com um perfil já salvo, a busca roda uma vez na sessão com essa tag. Edições pequenas de perfil não disparam busca automática.
+
 ## Privacidade dos dados
 
-As candidaturas e o perfil (habilidades, cargos desejados e link do LinkedIn) são armazenados no `localStorage` do navegador e não são enviados a um servidor. O backup exportado é um arquivo local da própria pessoa, gerado e lido no navegador; como ele contém candidaturas, perfil e o currículo, guarde-o num lugar seguro e não o compartilhe. O currículo anexado fica no IndexedDB do navegador, também sem sair do aparelho: a leitura do texto, a importação da exportação do LinkedIn e a sugestão de habilidades acontecem localmente. O app não faz login no LinkedIn nem acessa a conta da pessoa. A compatibilidade de cada vaga é calculada localmente, comparando as habilidades reconhecidas no anúncio com as do perfil. Para Arbeitnow, Remote OK, Jobicy, RemoteJobs.org e We Work Remotely, o navegador baixa os feeds e compara cargo e localidade localmente. Para a Adzuna, o cargo e a localidade são enviados pelo backend à API oficial para buscar anúncios brasileiros; as credenciais ficam no backend. Os anúncios são vinculados às fontes originais, mas o app não verifica a legitimidade das empresas. Confira a vaga no canal oficial e nunca pague para participar de um processo seletivo.
+As candidaturas e o perfil (habilidades, cargos desejados e link do LinkedIn) são armazenados no `localStorage` do navegador e não são enviados a um servidor. O backup exportado é um arquivo local da própria pessoa, gerado e lido no navegador; como ele contém candidaturas, perfil e o currículo, guarde-o num lugar seguro e não o compartilhe. O currículo anexado fica no IndexedDB do navegador, também sem sair do aparelho: a leitura do texto, a importação da exportação do LinkedIn e a sugestão de habilidades acontecem localmente. O app não faz login no LinkedIn nem acessa a conta da pessoa. A compatibilidade de cada vaga é calculada localmente, comparando as habilidades reconhecidas no anúncio com as do perfil. Para Arbeitnow, Remote OK, Jobicy, RemoteJobs.org, We Work Remotely e Remotive, o navegador baixa os feeds e compara cargo e localidade localmente. Himalayas, Working Nomads e Jobspresso são baixados pelo endpoint `/api/sources`, que só repassa os feeds públicos dessas fontes, sem receber cargo, localidade ou qualquer dado pessoal. Para a Adzuna, o cargo e a localidade são enviados pelo backend à API oficial para buscar anúncios brasileiros; as credenciais ficam no backend. Os anúncios são vinculados às fontes originais, mas o app não verifica a legitimidade das empresas. Confira a vaga no canal oficial e nunca pague para participar de um processo seletivo.
