@@ -7,6 +7,7 @@ Um painel simples para encontrar vagas que combinam com o seu perfil, organizar 
 
 ## Funcionalidades
 
+- Interface organizada em abas — **Buscar vagas**, **Meu perfil**, **Candidaturas** e **Acompanhamento** (plano de estudos, meta da semana e estatísticas) — mostrando uma área por vez, com o endereço refletindo a aba (`#buscar`, `#perfil`, `#candidaturas`, `#acompanhamento`) para link direto e botão voltar funcionarem. Confirmar o currículo ou a importação do LinkedIn leva direto à aba de busca, já com as vagas carregando.
 - Busca vagas reais nos feeds públicos do [Arbeitnow](https://www.arbeitnow.com/), [Remote OK](https://remoteok.com/), [Jobicy](https://jobicy.com/), [RemoteJobs.org](https://remotejobs.org/), [We Work Remotely](https://weworkremotely.com/), [Adzuna Brasil](https://www.adzuna.com.br/), [Remotive](https://remotive.com/), [Himalayas](https://himalayas.app/) e [Working Nomads](https://www.workingnomads.com/), [Hacker News (Who is hiring)](https://news.ycombinator.com/) e [Jobspresso](https://jobspresso.co/) — 11 fontes no total.
 - Exibe cargo, empresa, localidade, modalidade, data e competências, com link para o anúncio na fonte original.
 - Permite adicionar uma vaga encontrada ao painel de candidaturas com os dados preenchidos.
