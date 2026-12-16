@@ -48,6 +48,9 @@ export function matchJob(profile, { title = '', description = '' } = {}) {
       have: [],
       missing: [],
       required: [],
+      haveIds: [],
+      missingIds: [],
+      requiredIds: [],
       roleBonus,
     }
   }
@@ -61,6 +64,9 @@ export function matchJob(profile, { title = '', description = '' } = {}) {
     have: have.map(getSkillLabel),
     missing: missing.map(getSkillLabel),
     required: required.map(getSkillLabel),
+    haveIds: have,
+    missingIds: missing,
+    requiredIds: required,
     roleBonus,
   }
 }

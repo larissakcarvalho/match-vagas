@@ -17,6 +17,7 @@ Um painel simples para encontrar vagas que combinam com o seu perfil, organizar 
 - Cada candidatura salva registra qual currículo foi usado (nome do arquivo e data do anexo), a partir do currículo atual do perfil.
 - Tags de busca sugeridas a partir do perfil: das habilidades confirmadas (lidas do currículo, importadas do LinkedIn ou digitadas) e dos cargos desejados, o app sugere termos de busca como chips clicáveis ao lado da busca de vagas; clicar numa tag busca por ela na hora, e dá para remover as que não interessam.
 - Ranking e filtros por compatibilidade: nos resultados da busca e nas candidaturas, dá para ordenar por maior compatibilidade e filtrar por pontuação mínima (40%+ ou 70%+), com contador de itens com alta compatibilidade e aviso de quantos itens o filtro escondeu. Vagas sem dados para comparar vão para o fim da ordenação e são escondidas por qualquer filtro de nota, sem nota inventada.
+- Vagas que "também podem interessar": vagas com compatibilidade parcial (1% a 39%), que combinam com um cargo desejado ou que pedem tecnologias da mesma área das suas aparecem agrupadas como sugestões abaixo dos resultados principais, com o motivo da sugestão e a nota real, sem inflar a compatibilidade. Com um filtro de nota mínima ativo, as sugestões ficam numa área separada e rotulada como abaixo do filtro, com botão para mostrar ou esconder. Sem perfil preenchido, nenhuma sugestão é inventada.
 - Salvamento automático no navegador, sem conta ou servidor.
 - Layout responsivo e formulário acessível por teclado.
 
