@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  addApplicationNote,
+  appendApplicationEvent,
   APPLICATION_STATUSES,
+  changeApplicationStatus,
   createApplication,
+  createTimelineEvent,
+  ensureApplicationEvents,
   filterApplications,
   getDashboardStats,
   loadApplications,
@@ -75,6 +80,19 @@ import {
   parseBackup,
   serializeBackup,
 } from './backup.js'
+import {
+  applicationsCsvFileName,
+  applicationsToCsv,
+  buildCoverLetter,
+  buildInterviewPrep,
+  getWeeklyGoalProgress,
+  jobIdentity,
+  loadSeenJobsState,
+  loadWeeklyGoal,
+  markNewJobs,
+  saveSeenJobsState,
+  saveWeeklyGoal,
+} from './careerTools.js'
 import './App.css'
 
 const FILTERS = [
@@ -326,7 +344,16 @@ function MatchControls({
   )
 }
 
-function JobResultCard({ job, match, suggestionReasons = [], onTrack }) {
+function JobResultCard({
+  job,
+  match,
+  suggestionReasons = [],
+  onTrack,
+  isNew = false,
+  onCoverLetter,
+  compareSelected = false,
+  onToggleCompare,
+}) {
   return (
     <article className="job-result-card">
       <div className="job-result-topline">
@@ -341,7 +368,10 @@ function JobResultCard({ job, match, suggestionReasons = [], onTrack }) {
         </a>
         <time dateTime={job.postedAt}>{formatJobDate(job.postedAt)}</time>
       </div>
-      <h3>{job.title}</h3>
+      <h3>
+        {job.title}
+        {isNew && <span className="job-new-badge">Nova</span>}
+      </h3>
       <p className="job-company">{job.company}</p>
       <div className="job-result-details">
         <span>{job.location}</span>
@@ -400,12 +430,39 @@ function JobResultCard({ job, match, suggestionReasons = [], onTrack }) {
           <Icon name="plus" />
           Acompanhar
         </button>
+        <button
+          className="job-secondary-button"
+          onClick={() => onCoverLetter(job, match)}
+          type="button"
+        >
+          Carta de apresentação
+        </button>
+        <button
+          aria-pressed={compareSelected}
+          className={`job-secondary-button ${compareSelected ? 'compare-selected' : ''}`}
+          onClick={() => onToggleCompare(job)}
+          type="button"
+        >
+          {compareSelected ? 'Na comparação ✓' : 'Comparar'}
+        </button>
       </div>
     </article>
   )
 }
 
-function ApplicationCard({ application, match, stale, onEdit, onDelete, onQuickStatus }) {
+function ApplicationCard({
+  application,
+  match,
+  stale,
+  onEdit,
+  onDelete,
+  onQuickStatus,
+  onCoverLetter,
+  onInterviewPrep,
+  onAddNote,
+}) {
+  const [noteText, setNoteText] = useState('')
+  const timeline = ensureApplicationEvents(application)
   const statusLabel =
     APPLICATION_STATUSES.find((status) => status.id === application.status)
       ?.label ?? 'Status desconhecido'
@@ -457,6 +514,68 @@ function ApplicationCard({ application, match, stale, onEdit, onDelete, onQuickS
           </p>
         )}
         <MatchBadge match={match} />
+        <div className="application-tool-actions">
+          <button
+            className="job-secondary-button"
+            onClick={() => onCoverLetter(application, match)}
+            type="button"
+          >
+            Carta de apresentação
+          </button>
+          <button
+            className={`job-secondary-button ${application.status === 'interview' ? 'compare-selected' : ''}`}
+            onClick={() => onInterviewPrep(application, match)}
+            type="button"
+          >
+            Preparar entrevista
+          </button>
+        </div>
+        <details className="application-timeline">
+          <summary>Linha do tempo ({timeline.length})</summary>
+          <ol className="timeline-list">
+            {timeline.map((event) => (
+              <li key={event.id}>
+                <time dateTime={event.at}>{formatDate(event.at)}</time>
+                <span>
+                  {event.type === 'created' &&
+                    'Oportunidade adicionada ao painel.'}
+                  {event.type === 'status' &&
+                    `Status mudou de ${
+                      APPLICATION_STATUSES.find((item) => item.id === event.from)
+                        ?.label ?? event.from
+                    } para ${
+                      APPLICATION_STATUSES.find((item) => item.id === event.to)
+                        ?.label ?? event.to
+                    }.`}
+                  {event.type === 'note' && event.text}
+                </span>
+              </li>
+            ))}
+          </ol>
+          <form
+            className="timeline-note-form"
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (!noteText.trim()) return
+              onAddNote(application, noteText)
+              setNoteText('')
+            }}
+          >
+            <label className="visually-hidden" htmlFor={`note-${application.id}`}>
+              Adicionar anotação à linha do tempo
+            </label>
+            <input
+              id={`note-${application.id}`}
+              maxLength={300}
+              onChange={(event) => setNoteText(event.target.value)}
+              placeholder="Anotar passo: retorno, entrevista marcada..."
+              value={noteText}
+            />
+            <button className="job-secondary-button" type="submit">
+              Anotar
+            </button>
+          </form>
+        </details>
         {stale && (
           <div className={`stale-reminder stale-${stale.level}`}>
             <p>
@@ -583,6 +702,20 @@ function App() {
   const autoSearchStartedRef = useRef(false)
   const resumeReadResumedRef = useRef(false)
   const [autoSearchNotice, setAutoSearchNotice] = useState('')
+  const seenJobsRef = useRef(loadSeenJobsState())
+  const [newJobIds, setNewJobIds] = useState(() => new Set())
+  const [newJobsCount, setNewJobsCount] = useState(0)
+  const [compareIds, setCompareIds] = useState([])
+  const [compareMessage, setCompareMessage] = useState('')
+  const [toolPanel, setToolPanel] = useState(null)
+  const [coverLetterText, setCoverLetterText] = useState('')
+  const [copyMessage, setCopyMessage] = useState('')
+  const toolDialogRef = useRef(null)
+  const [weeklyGoal, setWeeklyGoal] = useState(() => loadWeeklyGoal())
+  const [weeklyGoalInput, setWeeklyGoalInput] = useState(() =>
+    String(loadWeeklyGoal()),
+  )
+  const [csvMessage, setCsvMessage] = useState('')
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -591,6 +724,14 @@ function App() {
     if (isFormOpen && !dialog.open) dialog.showModal()
     if (!isFormOpen && dialog.open) dialog.close()
   }, [isFormOpen])
+
+  useEffect(() => {
+    const dialog = toolDialogRef.current
+    if (!dialog) return
+
+    if (toolPanel && !dialog.open) dialog.showModal()
+    if (!toolPanel && dialog.open) dialog.close()
+  }, [toolPanel])
 
   useEffect(() => {
     let cancelled = false
@@ -734,6 +875,10 @@ function App() {
     (tag) => !dismissedSearchTags.includes(tag),
   )
   const stats = getDashboardStats(applications)
+  const compareJobs = compareIds
+    .map((id) => uniqueJobs.find((job) => job.id === id))
+    .filter(Boolean)
+  const weeklyProgress = getWeeklyGoalProgress(applications, weeklyGoal)
   const editingApplication = applications.find(
     (application) => application.id === editingId,
   )
@@ -1249,13 +1394,29 @@ function App() {
       // preserva o registro que a candidatura já tinha.
       const resumeReference =
         createResumeReference(resume?.meta) ?? editingApplication?.resume
-      const application = createApplication(
-        { ...form, resume: resumeReference },
+      let application = createApplication(
+        {
+          ...form,
+          resume: resumeReference,
+          events: editingApplication?.events,
+        },
         {
           id: editingApplication?.id,
           createdAt: editingApplication?.createdAt,
         },
       )
+      if (
+        editingApplication &&
+        editingApplication.status !== application.status
+      ) {
+        application = appendApplicationEvent(
+          application,
+          createTimelineEvent('status', {
+            from: editingApplication.status,
+            to: application.status,
+          }),
+        )
+      }
 
       if (editingApplication) {
         updateApplications(
@@ -1292,6 +1453,21 @@ function App() {
     try {
       const result = await searchJobs(query, location)
       if (requestId !== searchRequestRef.current) return
+      const { marked, newCount, nextState } = markNewJobs(
+        result.jobs,
+        seenJobsRef.current,
+      )
+      seenJobsRef.current = nextState
+      saveSeenJobsState(nextState)
+      setNewJobIds(
+        new Set(
+          marked
+            .filter((item) => item.isNew)
+            .map((item) => jobIdentity(item.job)),
+        ),
+      )
+      setNewJobsCount(newCount)
+      setCompareIds([])
       setJobResults(result.jobs)
       setJobSources(result.sources)
     } catch (error) {
@@ -1350,10 +1526,99 @@ function App() {
     updateApplications(
       applications.map((item) =>
         item.id === application.id
-          ? { ...item, status, updatedAt: new Date().toISOString() }
+          ? changeApplicationStatus(item, status)
           : item,
       ),
     )
+  }
+
+  function handleAddTimelineNote(application, text) {
+    updateApplications(
+      applications.map((item) =>
+        item.id === application.id ? addApplicationNote(item, text) : item,
+      ),
+    )
+  }
+
+  function handleToggleCompare(job) {
+    setCompareMessage('')
+    setCompareIds((current) => {
+      if (current.includes(job.id)) {
+        return current.filter((id) => id !== job.id)
+      }
+      if (current.length >= 3) {
+        setCompareMessage(
+          'Você já selecionou 3 vagas para comparar. Remova uma para trocar.',
+        )
+        return current
+      }
+      return [...current, job.id]
+    })
+  }
+
+  function openCoverLetter(jobLike, match) {
+    setCoverLetterText(
+      buildCoverLetter({ profile, job: jobLike, match }),
+    )
+    setCopyMessage('')
+    setToolPanel({
+      type: 'cover',
+      title: `Carta de apresentação — ${jobLike.title}`,
+      subtitle: jobLike.company
+        ? `Para a vaga na ${jobLike.company}. Edite o texto antes de copiar: ele usa só o que está no seu perfil.`
+        : 'Edite o texto antes de copiar: ele usa só o que está no seu perfil.',
+    })
+  }
+
+  function openInterviewPrep(application, match) {
+    setToolPanel({
+      type: 'interview',
+      title: `Preparação para entrevista — ${application.title}`,
+      subtitle: application.company
+        ? `Na ${application.company}. Perguntas prováveis a partir das habilidades da vaga e do seu perfil.`
+        : 'Perguntas prováveis a partir das habilidades da vaga e do seu perfil.',
+      prep: buildInterviewPrep({ profile, job: application, match }),
+    })
+  }
+
+  async function handleCopyCoverLetter() {
+    try {
+      await navigator.clipboard.writeText(coverLetterText)
+      setCopyMessage('Carta copiada! É só colar na candidatura.')
+    } catch {
+      setCopyMessage(
+        'Não consegui copiar automaticamente. Selecione o texto e copie manualmente.',
+      )
+    }
+  }
+
+  function handleExportCsv() {
+    const scoreById = new Map(
+      applications.map((application) => [
+        application.id,
+        applicationMatches.get(application.id)?.score ?? null,
+      ]),
+    )
+    const csv = applicationsToCsv(applications, scoreById)
+    const file = new Blob([`\uFEFF${csv}`], {
+      type: 'text/csv;charset=utf-8',
+    })
+    const url = URL.createObjectURL(file)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = applicationsCsvFileName()
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    setCsvMessage(
+      `Planilha exportada com ${applications.length} candidatura(s).`,
+    )
+  }
+
+  function handleSaveWeeklyGoal(event) {
+    event.preventDefault()
+    const saved = saveWeeklyGoal(weeklyGoalInput)
+    setWeeklyGoal(saved)
+    setWeeklyGoalInput(String(saved))
   }
 
   function handleDialogClick(event) {
@@ -1546,6 +1811,21 @@ function App() {
             </p>
           )}
 
+          {!isSearching && newJobsCount > 0 && (
+            <p aria-live="polite" className="new-jobs-banner" role="status">
+              🔔 {newJobsCount}{' '}
+              {newJobsCount === 1
+                ? 'vaga nova desde a sua última visita'
+                : 'vagas novas desde a sua última visita'}{' '}
+              — procure o selo <strong>Nova</strong> nos cartões.
+            </p>
+          )}
+          {compareMessage && (
+            <p aria-live="polite" className="compare-message" role="status">
+              {compareMessage}
+            </p>
+          )}
+
           {!isSearching && jobResults.length > 0 && (
             <div className="job-filters">
               <label className="match-control-field" htmlFor="job-modality">
@@ -1650,9 +1930,13 @@ function App() {
               <div className="job-results-grid">
                 {visibleJobs.slice(0, visibleJobCount).map((job) => (
                   <JobResultCard
+                    compareSelected={compareIds.includes(job.id)}
+                    isNew={newJobIds.has(jobIdentity(job))}
                     job={job}
                     key={job.id}
                     match={jobMatches.get(job.id)}
+                    onCoverLetter={openCoverLetter}
+                    onToggleCompare={handleToggleCompare}
                     onTrack={openTrackJob}
                   />
                 ))}
@@ -1751,9 +2035,13 @@ function App() {
                       .slice(0, visibleRelatedCount)
                       .map(({ item: job, match, reasons }) => (
                         <JobResultCard
+                          compareSelected={compareIds.includes(job.id)}
+                          isNew={newJobIds.has(jobIdentity(job))}
                           job={job}
                           key={job.id}
                           match={match}
+                          onCoverLetter={openCoverLetter}
+                          onToggleCompare={handleToggleCompare}
                           onTrack={openTrackJob}
                           suggestionReasons={reasons}
                         />
@@ -1773,6 +2061,110 @@ function App() {
                 </>
               )}
             </div>
+          )}
+
+          {compareJobs.length >= 2 && (
+            <div className="compare-section">
+              <div className="related-jobs-heading">
+                <div>
+                  <h3>Comparando {compareJobs.length} vagas</h3>
+                  <p>Nota, salário, modalidade e habilidades lado a lado.</p>
+                </div>
+                <button
+                  className="related-jobs-toggle"
+                  onClick={() => setCompareIds([])}
+                  type="button"
+                >
+                  Limpar comparação
+                </button>
+              </div>
+              <div className="compare-scroll">
+                <table className="compare-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Critério</th>
+                      {compareJobs.map((job) => (
+                        <th key={job.id} scope="col">
+                          {job.title}
+                          <span className="compare-company">{job.company}</span>
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">Compatibilidade</th>
+                      {compareJobs.map((job) => {
+                        const match = jobMatches.get(job.id)
+                        return (
+                          <td key={job.id}>
+                            {match && match.score !== null
+                              ? `${match.score}%`
+                              : 'Sem dados'}
+                          </td>
+                        )
+                      })}
+                    </tr>
+                    <tr>
+                      <th scope="row">Salário</th>
+                      {compareJobs.map((job) => (
+                        <td key={job.id}>{formatSalary(job) || 'Não informado'}</td>
+                      ))}
+                    </tr>
+                    <tr>
+                      <th scope="row">Modalidade</th>
+                      {compareJobs.map((job) => (
+                        <td key={job.id}>
+                          {MODALITY_LABELS[classifyJobModality(job)]}
+                        </td>
+                      ))}
+                    </tr>
+                    <tr>
+                      <th scope="row">Local</th>
+                      {compareJobs.map((job) => (
+                        <td key={job.id}>{job.location}</td>
+                      ))}
+                    </tr>
+                    <tr>
+                      <th scope="row">Fonte</th>
+                      {compareJobs.map((job) => (
+                        <td key={job.id}>
+                          <a
+                            href={job.sourceUrl}
+                            rel="noopener noreferrer"
+                            target="_blank"
+                          >
+                            {job.sourceName}
+                          </a>
+                        </td>
+                      ))}
+                    </tr>
+                    <tr>
+                      <th scope="row">Você tem</th>
+                      {compareJobs.map((job) => (
+                        <td key={job.id}>
+                          {jobMatches.get(job.id)?.have.join(', ') || '—'}
+                        </td>
+                      ))}
+                    </tr>
+                    <tr>
+                      <th scope="row">Falta</th>
+                      {compareJobs.map((job) => (
+                        <td key={job.id}>
+                          {jobMatches.get(job.id)?.missing.join(', ') || '—'}
+                        </td>
+                      ))}
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+          {compareJobs.length === 1 && (
+            <p aria-live="polite" className="compare-message" role="status">
+              Selecione mais uma vaga no botão “Comparar” para ver lado a
+              lado.
+            </p>
           )}
 
           <p className="online-search-safety">
@@ -2333,6 +2725,43 @@ function App() {
         />
       </section>
 
+      <section aria-labelledby="weekly-goal-title" className="weekly-goal-section">
+        <div className="weekly-goal-heading">
+          <div>
+            <h2 id="weekly-goal-title">Meta da semana</h2>
+            <p aria-live="polite">
+              {weeklyProgress.reached
+                ? `🎉 Meta alcançada: ${weeklyProgress.count} de ${weeklyProgress.goal} candidaturas nesta semana!`
+                : `${weeklyProgress.count} de ${weeklyProgress.goal} candidaturas nesta semana — faltam ${weeklyProgress.remaining}.`}
+            </p>
+          </div>
+          <form className="weekly-goal-form" onSubmit={handleSaveWeeklyGoal}>
+            <label htmlFor="weekly-goal-input">Meta semanal</label>
+            <input
+              id="weekly-goal-input"
+              max="100"
+              min="1"
+              onChange={(event) => setWeeklyGoalInput(event.target.value)}
+              type="number"
+              value={weeklyGoalInput}
+            />
+            <button className="job-secondary-button" type="submit">
+              Salvar meta
+            </button>
+          </form>
+        </div>
+        <div
+          aria-label={`Progresso da meta semanal: ${weeklyProgress.percent}%`}
+          aria-valuemax="100"
+          aria-valuemin="0"
+          aria-valuenow={weeklyProgress.percent}
+          className="weekly-goal-bar"
+          role="progressbar"
+        >
+          <span style={{ width: `${weeklyProgress.percent}%` }} />
+        </div>
+      </section>
+
       {applications.length > 0 && (
         <section aria-labelledby="search-stats-title" className="search-stats-section">
           <h2 id="search-stats-title">Estatísticas da sua busca</h2>
@@ -2384,15 +2813,32 @@ function App() {
                 : `${applications.length} oportunidades acompanhadas`}
             </p>
           </div>
-          <button
-            className="secondary-button"
-            onClick={openCreateForm}
-            type="button"
-          >
-            <Icon name="plus" />
-            Nova vaga
-          </button>
+          <div className="applications-heading-actions">
+            {applications.length > 0 && (
+              <button
+                className="secondary-button"
+                onClick={handleExportCsv}
+                type="button"
+              >
+                <Icon name="file" />
+                Exportar CSV
+              </button>
+            )}
+            <button
+              className="secondary-button"
+              onClick={openCreateForm}
+              type="button"
+            >
+              <Icon name="plus" />
+              Nova vaga
+            </button>
+          </div>
         </div>
+        {csvMessage && (
+          <p aria-live="polite" className="profile-message" role="status">
+            {csvMessage}
+          </p>
+        )}
 
         <div className="list-toolbar">
           <label className="search-field">
@@ -2453,8 +2899,11 @@ function App() {
                   application={application}
                   key={application.id}
                   match={applicationMatches.get(application.id)}
+                  onAddNote={handleAddTimelineNote}
+                  onCoverLetter={openCoverLetter}
                   onDelete={handleDelete}
                   onEdit={openEditForm}
+                  onInterviewPrep={openInterviewPrep}
                   onQuickStatus={handleQuickStatus}
                   stale={staleById.get(application.id)}
                 />
@@ -2648,6 +3097,118 @@ function App() {
             </button>
           </div>
         </form>
+      </dialog>
+
+      <dialog
+        aria-labelledby="tool-panel-title"
+        className="application-dialog tool-dialog"
+        onCancel={(event) => {
+          event.preventDefault()
+          setToolPanel(null)
+        }}
+        onClick={(event) => {
+          if (event.target === toolDialogRef.current) setToolPanel(null)
+        }}
+        ref={toolDialogRef}
+      >
+        {toolPanel && (
+          <div className="tool-panel">
+            <div className="dialog-heading">
+              <div>
+                <p className="eyebrow">
+                  {toolPanel.type === 'cover'
+                    ? 'CARTA DE APRESENTAÇÃO'
+                    : 'PREPARAÇÃO PARA ENTREVISTA'}
+                </p>
+                <h2 id="tool-panel-title">{toolPanel.title}</h2>
+                <p className="section-description">{toolPanel.subtitle}</p>
+              </div>
+              <button
+                aria-label="Fechar painel"
+                className="icon-button"
+                onClick={() => setToolPanel(null)}
+                type="button"
+              >
+                <Icon name="close" />
+              </button>
+            </div>
+
+            {toolPanel.type === 'cover' && (
+              <>
+                <label className="form-field">
+                  <span>Texto da carta (editável)</span>
+                  <textarea
+                    maxLength={4000}
+                    onChange={(event) =>
+                      setCoverLetterText(event.target.value)
+                    }
+                    rows="14"
+                    value={coverLetterText}
+                  />
+                </label>
+                {copyMessage && (
+                  <p aria-live="polite" className="profile-message" role="status">
+                    {copyMessage}
+                  </p>
+                )}
+                <div className="dialog-actions">
+                  <button
+                    className="text-button"
+                    onClick={() => setToolPanel(null)}
+                    type="button"
+                  >
+                    Fechar
+                  </button>
+                  <button
+                    className="primary-button"
+                    onClick={handleCopyCoverLetter}
+                    type="button"
+                  >
+                    Copiar carta
+                  </button>
+                </div>
+              </>
+            )}
+
+            {toolPanel.type === 'interview' && toolPanel.prep && (
+              <div className="interview-prep">
+                <h3>Roteiro: “fale sobre você”</h3>
+                <p className="interview-pitch">{toolPanel.prep.pitch}</p>
+                {toolPanel.prep.skillQuestions.length > 0 && (
+                  <>
+                    <h3>Perguntas sobre as habilidades da vaga</h3>
+                    <ul className="interview-questions">
+                      {toolPanel.prep.skillQuestions.map((item) => (
+                        <li key={item.question}>
+                          <strong>{item.question}</strong>
+                          <span>{item.tip}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+                <h3>Perguntas clássicas</h3>
+                <ul className="interview-questions">
+                  {toolPanel.prep.classicQuestions.map((item) => (
+                    <li key={item.question}>
+                      <strong>{item.question}</strong>
+                      <span>{item.tip}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="dialog-actions">
+                  <button
+                    className="primary-button"
+                    onClick={() => setToolPanel(null)}
+                    type="button"
+                  >
+                    Fechar
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </dialog>
     </main>
   )
