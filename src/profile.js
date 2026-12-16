@@ -1,6 +1,8 @@
 import { normalizeLinkedInUrl } from './linkedin.js'
 import { getSkillLabel, normalizeSkillName, normalizeText } from './skills.js'
 
+// A chave mantém o nome antigo do app (Trilha de Vagas) por
+// compatibilidade: renomear apagaria os dados já salvos no navegador.
 export const PROFILE_STORAGE_KEY = 'trilha-de-vagas.profile.v1'
 
 const MAX_SKILLS = 50

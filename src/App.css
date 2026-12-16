@@ -1689,3 +1689,345 @@ a:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Fase 3 — controles de ranking/filtro e polimento de design          */
+/* Análise do design anterior: textos muito pequenos (9–11px) em       */
+/* metadados e selos, cinza claro com contraste baixo, seções com      */
+/* espaçamentos/raios inconsistentes, alvos de toque pequenos no       */
+/* celular e selo de compatibilidade pouco destacado no cartão.       */
+/* As regras abaixo mantêm a identidade (roxo + tinta escura) e       */
+/* corrigem hierarquia, legibilidade, foco e responsivo.              */
+/* ------------------------------------------------------------------ */
+
+.match-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 16px;
+  margin: 16px 0 18px;
+  padding: 14px 16px;
+  border: 1px solid #e7e2f4;
+  border-radius: 13px;
+  background: #faf8fe;
+}
+
+.list-toolbar .match-controls {
+  margin: 14px 0 4px;
+}
+
+.match-control-field {
+  display: grid;
+  gap: 6px;
+  color: #55576d;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.match-control-field select {
+  min-height: 42px;
+  padding: 0 34px 0 12px;
+  border: 1px solid #d9d3ec;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.match-control-field select:hover {
+  border-color: #b7a8dd;
+}
+
+.match-controls-summary {
+  flex: 1 1 240px;
+  margin: 0;
+  padding-bottom: 10px;
+  color: #55576d;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.match-controls-summary strong {
+  color: #35704f;
+  font-size: 15px;
+}
+
+.match-clear-filter {
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #554784;
+  cursor: pointer;
+  font: inherit;
+  font-size: inherit;
+  font-weight: 720;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.match-clear-filter:hover {
+  color: #3d2f66;
+  background: #efeafd;
+}
+
+/* Hierarquia e respiro consistentes entre as seções */
+.job-results-section,
+.profile-section {
+  border-radius: 18px;
+  padding: 28px;
+}
+
+.section-heading h2,
+.results-heading h2 {
+  font-size: 28px;
+}
+
+.section-description {
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.eyebrow {
+  font-size: 11px;
+}
+
+/* Cartões mais legíveis */
+.job-result-card,
+.application-card {
+  padding: 20px;
+  border-radius: 15px;
+}
+
+.job-result-card h3 {
+  font-size: 17px;
+}
+
+.job-company {
+  font-size: 13px;
+}
+
+.job-result-details,
+.job-tags {
+  font-size: 12.5px;
+}
+
+.job-tag {
+  padding: 5px 9px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.job-source,
+.job-open-link {
+  font-size: 12px;
+}
+
+.job-result-topline time {
+  font-size: 11.5px;
+}
+
+.source-status {
+  font-size: 11.5px;
+}
+
+.application-notes {
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.application-description {
+  margin-top: 10px;
+  color: #55576d;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.application-description summary {
+  cursor: pointer;
+  color: #554784;
+  font-weight: 700;
+}
+
+.application-description summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.application-description p {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+}
+
+/* Selo de compatibilidade integrado ao cartão, com faixa lateral */
+.match-summary {
+  margin-top: 15px;
+  padding: 12px 14px;
+  border-left: 4px solid #c9c2e2;
+  border-radius: 0 10px 10px 0;
+  background: #faf9fd;
+}
+
+.match-badge {
+  min-height: 28px;
+  padding: 0 11px;
+  border-radius: 99px;
+  font-size: 12.5px;
+}
+
+.match-summary:has(.match-high) {
+  border-left-color: #4d9475;
+  background: #f2f9f4;
+}
+
+.match-summary:has(.match-medium) {
+  border-left-color: #d9a441;
+  background: #fdf8ec;
+}
+
+.match-unknown {
+  display: inline-flex;
+  margin-top: 15px;
+  font-size: 12px;
+}
+
+.match-details {
+  font-size: 12.5px;
+}
+
+/* Alvos de toque e foco visível em todos os controles */
+.filter-button {
+  min-height: 38px;
+  padding: 0 13px;
+  font-size: 12.5px;
+}
+
+.job-track-button {
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 12px;
+}
+
+.icon-button {
+  width: 38px;
+  height: 38px;
+}
+
+select:focus-visible,
+summary:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid #9a84d5;
+  outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  .job-results-section,
+  .profile-section {
+    padding: 20px 16px;
+  }
+
+  .match-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .match-control-field select {
+    width: 100%;
+    min-height: 46px;
+  }
+
+  .match-controls-summary {
+    padding-bottom: 0;
+  }
+
+  .icon-button {
+    width: 40px;
+    height: 40px;
+  }
+
+  .filter-button {
+    min-height: 40px;
+  }
+}
+
+/* Tags de busca sugeridas a partir do perfil */
+.search-tags {
+  margin-top: 16px;
+}
+
+.search-tags-label {
+  margin: 0 0 9px;
+  color: #55576d;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.search-tags-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.search-tag {
+  display: inline-flex;
+  align-items: stretch;
+  overflow: hidden;
+  border: 1px solid #ddd5f0;
+  border-radius: 99px;
+  background: #f6f3fc;
+}
+
+.search-tag:hover {
+  border-color: #b7a8dd;
+  background: #efeafd;
+}
+
+.search-tag-button {
+  min-height: 36px;
+  padding: 0 6px 0 13px;
+  border: 0;
+  background: transparent;
+  color: #4a3a75;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.search-tag-remove {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  border: 0;
+  background: transparent;
+  color: #8a7bb8;
+  cursor: pointer;
+}
+
+.search-tag-remove:hover {
+  color: #4a3a75;
+}
+
+.search-tag-remove .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.search-tags-hint {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.search-tags-hint a {
+  color: #554784;
+  font-weight: 700;
+}

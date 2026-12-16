@@ -234,3 +234,49 @@ test('searches by the resume file name too', () => {
     ['one'],
   )
 })
+
+test('stores the job description when provided and omits it when empty', () => {
+  const withDescription = createApplication(
+    {
+      title: 'Desenvolvedora Full Stack', company: 'Nuvem', status: 'saved', appliedAt: '', url: '', notes: '',
+      description: '  Vaga com React, Node.js e MySQL.  ',
+    },
+    { id: 'three', now: new Date('2026-12-16T12:00:00.000Z') },
+  )
+  assert.equal(
+    withDescription.description,
+    'Vaga com React, Node.js e MySQL.',
+  )
+
+  const withoutDescription = createApplication(
+    { title: 'Desenvolvedora Full Stack', company: 'Nuvem', status: 'saved', appliedAt: '', url: '', notes: '', description: '   ' },
+    { id: 'four', now: new Date('2026-12-16T12:00:00.000Z') },
+  )
+  assert.equal('description' in withoutDescription, false)
+})
+
+test('keeps old applications without description valid and searchable', () => {
+  const values = new Map()
+  const storage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+  }
+  // applications[0] e [1] são registros antigos, sem o campo description.
+  saveApplications(applications, storage)
+  assert.deepEqual(loadApplications(storage), applications)
+
+  const withDescription = [
+    { ...applications[0], description: 'Experiência com Kubernetes.' },
+    applications[1],
+  ]
+  assert.deepEqual(
+    filterApplications(withDescription, 'kubernetes').map((item) => item.id),
+    ['one'],
+  )
+
+  values.set(
+    STORAGE_KEY,
+    JSON.stringify([{ ...applications[0], description: 42 }]),
+  )
+  assert.throws(() => loadApplications(storage), /formato dos dados salvos/)
+})

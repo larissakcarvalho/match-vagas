@@ -1,13 +1,13 @@
-# Trilha de Vagas
+# Match Vagas
 
-Um painel simples para organizar candidaturas e acompanhar processos seletivos em um só lugar.
+Um painel simples para encontrar vagas que combinam com o seu perfil, organizar candidaturas e acompanhar processos seletivos em um só lugar.
 
 ## Funcionalidades
 
 - Busca vagas reais nos feeds públicos do [Arbeitnow](https://www.arbeitnow.com/), [Remote OK](https://remoteok.com/), [Jobicy](https://jobicy.com/), [RemoteJobs.org](https://remotejobs.org/), [We Work Remotely](https://weworkremotely.com/) e [Adzuna Brasil](https://www.adzuna.com.br/).
 - Exibe cargo, empresa, localidade, modalidade, data e competências, com link para o anúncio na fonte original.
 - Permite adicionar uma vaga encontrada ao painel de candidaturas com os dados preenchidos.
-- Cadastro e edição de vagas com cargo, empresa, status, data, link e anotações.
+- Cadastro e edição de vagas com cargo, empresa, status, data, link, descrição do anúncio e anotações. Ao acompanhar uma vaga da busca, a descrição dela vem preenchida automaticamente.
 - Busca por cargo, empresa ou conteúdo das anotações.
 - Filtros por etapa do processo seletivo.
 - Resumo de vagas salvas, processos ativos, entrevistas e ofertas.
@@ -15,6 +15,8 @@ Um painel simples para organizar candidaturas e acompanhar processos seletivos e
 - Currículo anexado ao perfil em PDF, DOCX, ODT, RTF ou TXT (até 10 MB), guardado no navegador (IndexedDB), com botões para abrir, baixar, substituir e remover. O texto é lido no próprio navegador (pdf.js para PDF; leitura local de XML/texto para os demais formatos) e as habilidades encontradas são sugeridas para o perfil — você confirma quais entram. Também dá para colar o texto do currículo como alternativa ao arquivo. O formato .doc antigo não é aceito, porque a leitura automática dele não é confiável; salve como DOCX ou PDF.
 - Importação da exportação de dados do próprio LinkedIn: selecione o ZIP baixado em Configurações → Privacidade de dados → Obter uma cópia dos seus dados, ou os CSVs `Skills.csv` e `Positions.csv`. As habilidades e cargos encontrados são sugeridos para o perfil e só entram com confirmação. Não há login com LinkedIn, scraping nem envio de dados: o “Entrar com LinkedIn” não libera habilidades/experiências para outros aplicativos, por isso a importação usa o arquivo que a própria pessoa exporta.
 - Cada candidatura salva registra qual currículo foi usado (nome do arquivo e data do anexo), a partir do currículo atual do perfil.
+- Tags de busca sugeridas a partir do perfil: das habilidades confirmadas (lidas do currículo, importadas do LinkedIn ou digitadas) e dos cargos desejados, o app sugere termos de busca como chips clicáveis ao lado da busca de vagas; clicar numa tag busca por ela na hora, e dá para remover as que não interessam.
+- Ranking e filtros por compatibilidade: nos resultados da busca e nas candidaturas, dá para ordenar por maior compatibilidade e filtrar por pontuação mínima (40%+ ou 70%+), com contador de itens com alta compatibilidade e aviso de quantos itens o filtro escondeu. Vagas sem dados para comparar vão para o fim da ordenação e são escondidas por qualquer filtro de nota, sem nota inventada.
 - Salvamento automático no navegador, sem conta ou servidor.
 - Layout responsivo e formulário acessível por teclado.
 
