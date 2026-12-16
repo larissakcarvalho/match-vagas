@@ -3,7 +3,16 @@
 
 **▶ [Testar online](https://match-vagas-tau.vercel.app)**
 
-Um painel simples para encontrar vagas que combinam com o seu perfil, organizar candidaturas e acompanhar processos seletivos em um só lugar.
+O Match Vagas busca oportunidades em 11 fontes e mostra a compatibilidade de cada vaga com o seu currículo — nota, habilidades que você já tem e as que faltam.
+Você anexa o currículo uma vez e o app gera tags de busca, ranking por compatibilidade, plano de estudos e até carta de apresentação para cada vaga.
+Tudo em um só lugar: busca, perfil, candidaturas e acompanhamento, com os dados guardados apenas no seu navegador.
+
+## Decisões técnicas
+
+- **Privacidade primeiro:** perfil, currículo e candidaturas ficam só no navegador (localStorage/IndexedDB); nada é enviado para servidor.
+- **Sem nota inventada:** vagas sem habilidades reconhecíveis aparecem como "sem dados para comparar", em vez de receberem uma pontuação fabricada.
+- **Acessível para todos:** recursos para diferentes deficiências — tamanho de fonte ajustável, alto contraste, paleta segura para daltonismo, navegação por teclado, leitor de tela e linguagem simples.
+- **11 fontes com cache:** busca em 11 fontes públicas de vagas, com cache por termo para responder rápido e respeitar os limites das APIs.
 
 ## Funcionalidades
 
