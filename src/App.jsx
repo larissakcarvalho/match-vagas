@@ -8,6 +8,14 @@ import {
   saveApplications,
 } from './applications.js'
 import { searchJobs } from './jobSearch.js'
+import {
+  getProfileSkillLabel,
+  loadProfile,
+  parseProfileList,
+  saveProfile,
+} from './profile.js'
+import { matchJob } from './match.js'
+import { SKILLS } from './skills.js'
 import './App.css'
 
 const FILTERS = [
@@ -156,7 +164,37 @@ function StatCard({ icon, label, value, tone }) {
   )
 }
 
-function JobResultCard({ job, onTrack }) {
+function MatchBadge({ match }) {
+  if (!match) return null
+
+  if (match.score === null) {
+    return (
+      <p className="match-badge match-unknown">
+        Sem dados para comparar com seu perfil
+      </p>
+    )
+  }
+
+  return (
+    <div className="match-summary">
+      <p className={`match-badge match-${match.level}`}>
+        {match.score}% compatível com seu perfil
+      </p>
+      {match.have.length > 0 && (
+        <p className="match-details">
+          <strong>Você tem:</strong> {match.have.join(', ')}
+        </p>
+      )}
+      {match.missing.length > 0 && (
+        <p className="match-details">
+          <strong>Falta:</strong> {match.missing.join(', ')}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function JobResultCard({ job, match, onTrack }) {
   return (
     <article className="job-result-card">
       <div className="job-result-topline">
@@ -187,6 +225,7 @@ function JobResultCard({ job, onTrack }) {
           ))}
         </div>
       )}
+      <MatchBadge match={match} />
       <div className="job-result-actions">
         <a
           className="job-open-link"
@@ -210,7 +249,7 @@ function JobResultCard({ job, onTrack }) {
   )
 }
 
-function ApplicationCard({ application, onEdit, onDelete }) {
+function ApplicationCard({ application, match, onEdit, onDelete }) {
   const statusLabel =
     APPLICATION_STATUSES.find((status) => status.id === application.status)
       ?.label ?? 'Status desconhecido'
@@ -248,6 +287,7 @@ function ApplicationCard({ application, onEdit, onDelete }) {
         {application.notes && (
           <p className="application-notes">{application.notes}</p>
         )}
+        <MatchBadge match={match} />
       </div>
       <div className="application-actions">
         <button
@@ -288,6 +328,14 @@ function App() {
   const [hasSearched, setHasSearched] = useState(false)
   const [isSearching, setIsSearching] = useState(false)
   const [onlineSearchError, setOnlineSearchError] = useState('')
+  const [profile, setProfile] = useState(() => loadProfile())
+  const [profileSkillsText, setProfileSkillsText] = useState(() =>
+    profile.skills.map(getProfileSkillLabel).join(', '),
+  )
+  const [profileRolesText, setProfileRolesText] = useState(() =>
+    profile.desiredRoles.join(', '),
+  )
+  const [profileMessage, setProfileMessage] = useState('')
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
@@ -312,6 +360,19 @@ function App() {
       ),
     [applications, search, activeFilter],
   )
+  const hasProfile = profile.skills.length > 0
+  const jobMatches = useMemo(() => {
+    if (!hasProfile) return new Map()
+    return new Map(
+      jobResults.map((job) => [
+        job.id,
+        matchJob(profile, {
+          title: job.title,
+          description: `${job.tags.join(' ')} ${job.searchText}`,
+        }),
+      ]),
+    )
+  }, [jobResults, profile, hasProfile])
   const stats = getDashboardStats(applications)
   const editingApplication = applications.find(
     (application) => application.id === editingId,
@@ -333,6 +394,41 @@ function App() {
           : 'Não foi possível salvar neste navegador.',
       )
     }
+  }
+
+  function applyProfile(nextProfile) {
+    try {
+      const saved = saveProfile(nextProfile)
+      setProfile(saved)
+      setProfileSkillsText(saved.skills.map(getProfileSkillLabel).join(', '))
+      setProfileRolesText(saved.desiredRoles.join(', '))
+      setProfileMessage(
+        saved.skills.length > 0
+          ? 'Perfil salvo. As vagas agora mostram a compatibilidade com você.'
+          : 'Perfil salvo. Adicione habilidades para ver a compatibilidade.',
+      )
+    } catch (error) {
+      setProfileMessage(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível salvar o perfil.',
+      )
+    }
+  }
+
+  function handleProfileSubmit(event) {
+    event.preventDefault()
+    applyProfile({
+      skills: parseProfileList(profileSkillsText),
+      desiredRoles: parseProfileList(profileRolesText),
+    })
+  }
+
+  function handleRemoveProfileSkill(skill) {
+    applyProfile({
+      ...profile,
+      skills: profile.skills.filter((item) => item !== skill),
+    })
   }
 
   function openCreateForm() {
@@ -545,6 +641,13 @@ function App() {
               </h2>
               <p className="section-description">
                 Os termos são comparados aos dados publicados pelas fontes.
+                {!hasProfile && (
+                  <>
+                    {' '}
+                    Preencha <a href="#meu-perfil">Meu perfil</a> para ver a
+                    compatibilidade de cada vaga com você.
+                  </>
+                )}
               </p>
             </div>
             {!isSearching && (
@@ -590,6 +693,7 @@ function App() {
                   <JobResultCard
                     job={job}
                     key={job.id}
+                    match={jobMatches.get(job.id)}
                     onTrack={openTrackJob}
                   />
                 ))}
@@ -635,6 +739,80 @@ function App() {
           </p>
         </section>
       )}
+
+      <section
+        aria-labelledby="profile-title"
+        className="profile-section"
+        id="meu-perfil"
+      >
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">COMPATIBILIDADE</p>
+            <h2 id="profile-title">Meu perfil</h2>
+            <p className="section-description">
+              Conte suas habilidades e os cargos que procura. Cada vaga passa
+              a mostrar o quanto combina com você — tudo fica só neste
+              navegador.
+            </p>
+          </div>
+        </div>
+
+        <form className="profile-form" onSubmit={handleProfileSubmit}>
+          <label className="form-field">
+            <span>Minhas habilidades (separadas por vírgula)</span>
+            <input
+              autoComplete="off"
+              list="skill-suggestions"
+              maxLength={500}
+              onChange={(event) => setProfileSkillsText(event.target.value)}
+              placeholder="Ex.: React, Node.js, MySQL, JWT, Git"
+              value={profileSkillsText}
+            />
+          </label>
+          <datalist id="skill-suggestions">
+            {SKILLS.map((skill) => (
+              <option key={skill.id} value={skill.label} />
+            ))}
+          </datalist>
+          <label className="form-field">
+            <span>Cargos desejados (separados por vírgula)</span>
+            <input
+              autoComplete="off"
+              maxLength={300}
+              onChange={(event) => setProfileRolesText(event.target.value)}
+              placeholder="Ex.: Desenvolvedora Full Stack, Frontend"
+              value={profileRolesText}
+            />
+          </label>
+          <button className="primary-button profile-save" type="submit">
+            Salvar perfil
+          </button>
+        </form>
+
+        {profile.skills.length > 0 && (
+          <ul aria-label="Habilidades do perfil" className="profile-skills">
+            {profile.skills.map((skill) => (
+              <li className="profile-skill" key={skill}>
+                {getProfileSkillLabel(skill)}
+                <button
+                  aria-label={`Remover ${getProfileSkillLabel(skill)} do perfil`}
+                  className="profile-skill-remove"
+                  onClick={() => handleRemoveProfileSkill(skill)}
+                  type="button"
+                >
+                  <Icon name="close" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {profileMessage && (
+          <p aria-live="polite" className="profile-message" role="status">
+            {profileMessage}
+          </p>
+        )}
+      </section>
 
       <section aria-label="Resumo das candidaturas" className="stats-grid">
         <StatCard
@@ -721,6 +899,14 @@ function App() {
               <ApplicationCard
                 application={application}
                 key={application.id}
+                match={
+                  hasProfile
+                    ? matchJob(profile, {
+                        title: application.title,
+                        description: application.notes,
+                      })
+                    : undefined
+                }
                 onDelete={handleDelete}
                 onEdit={openEditForm}
               />
