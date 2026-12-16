@@ -27,13 +27,15 @@ test('canonicalizes known skills, keeps custom ones and removes duplicates', () 
 
   assert.deepEqual(profile.skills, ['react', 'nodejs', 'Cobol'])
   assert.deepEqual(profile.desiredRoles, ['Desenvolvedora Full Stack'])
+  assert.equal(profile.linkedinUrl, '')
 })
 
 test('tolerates missing or malformed fields', () => {
-  assert.deepEqual(createProfile(), { skills: [], desiredRoles: [] })
+  assert.deepEqual(createProfile(), { skills: [], desiredRoles: [], linkedinUrl: '' })
   assert.deepEqual(createProfile({ skills: 'React', desiredRoles: [42] }), {
     skills: [],
     desiredRoles: [],
+    linkedinUrl: '',
   })
 })
 
@@ -45,13 +47,18 @@ test('persists the profile and loads it back', () => {
   }
 
   const saved = saveProfile(
-    { skills: ['React', 'MySQL'], desiredRoles: ['Full Stack'] },
+    {
+      skills: ['React', 'MySQL'],
+      desiredRoles: ['Full Stack'],
+      linkedinUrl: 'linkedin.com/in/larissa-carvalho',
+    },
     storage,
   )
 
   assert.deepEqual(saved, {
     skills: ['react', 'mysql'],
     desiredRoles: ['Full Stack'],
+    linkedinUrl: 'https://www.linkedin.com/in/larissa-carvalho',
   })
   assert.equal(values.has(PROFILE_STORAGE_KEY), true)
   assert.deepEqual(loadProfile(storage), saved)
@@ -63,14 +70,16 @@ test('ignores invalid saved data instead of blocking the app', () => {
   assert.deepEqual(loadProfile(storageWith(null)), {
     skills: [],
     desiredRoles: [],
+    linkedinUrl: '',
   })
   assert.deepEqual(loadProfile(storageWith('not json')), {
     skills: [],
     desiredRoles: [],
+    linkedinUrl: '',
   })
   assert.deepEqual(
     loadProfile(storageWith(JSON.stringify({ skills: 'React' }))),
-    { skills: [], desiredRoles: [] },
+    { skills: [], desiredRoles: [], linkedinUrl: '' },
   )
   assert.deepEqual(
     loadProfile(
@@ -78,7 +87,22 @@ test('ignores invalid saved data instead of blocking the app', () => {
         JSON.stringify({ skills: ['react', 42], desiredRoles: [] }),
       ),
     ),
-    { skills: [], desiredRoles: [] },
+    { skills: [], desiredRoles: [], linkedinUrl: '' },
+  )
+
+  // Perfil salvo antes do campo LinkedIn continua válido.
+  assert.deepEqual(
+    loadProfile(
+      storageWith(
+        JSON.stringify({ skills: ['react'], desiredRoles: ['Frontend'] }),
+      ),
+    ),
+    { skills: ['react'], desiredRoles: ['Frontend'], linkedinUrl: '' },
+  )
+  assert.equal(
+    createProfile({ linkedinUrl: 'https://example.com/in/larissa' })
+      .linkedinUrl,
+    '',
   )
 })
 

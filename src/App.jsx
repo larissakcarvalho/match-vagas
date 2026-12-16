@@ -15,7 +15,27 @@ import {
   saveProfile,
 } from './profile.js'
 import { matchJob } from './match.js'
-import { SKILLS } from './skills.js'
+import {
+  normalizeLinkedInUrl,
+  parseLinkedInImportFiles,
+  suggestFromLinkedInImport,
+} from './linkedin.js'
+import {
+  createResumeMeta,
+  createResumeReference,
+  formatFileSize,
+  MAX_RESUME_SIZE_BYTES,
+  RESUME_ACCEPT,
+  RESUME_FORMAT_LABELS,
+  suggestSkillsFromText,
+} from './resume.js'
+import { extractResumeText } from './resumeText.js'
+import {
+  deleteResumeFile,
+  loadResumeFile,
+  saveResumeFile,
+} from './resumeStorage.js'
+import { getSkillLabel, SKILLS } from './skills.js'
 import './App.css'
 
 const FILTERS = [
@@ -105,6 +125,12 @@ function Icon({ name }) {
       </>
     ),
     close: <path d="m6 6 12 12M18 6 6 18" />,
+    file: (
+      <>
+        <path d="M6 2h8l5 5v15H6z" />
+        <path d="M14 2v5h5M9 13h6M9 17h6" />
+      </>
+    ),
   }
 
   return (
@@ -287,6 +313,13 @@ function ApplicationCard({ application, match, onEdit, onDelete }) {
         {application.notes && (
           <p className="application-notes">{application.notes}</p>
         )}
+        {application.resume && (
+          <p className="application-resume">
+            <Icon name="file" />
+            Currículo usado: {application.resume.name} (anexado em{' '}
+            {formatDate(application.resume.attachedAt)})
+          </p>
+        )}
         <MatchBadge match={match} />
       </div>
       <div className="application-actions">
@@ -335,7 +368,24 @@ function App() {
   const [profileRolesText, setProfileRolesText] = useState(() =>
     profile.desiredRoles.join(', '),
   )
+  const [profileLinkedinText, setProfileLinkedinText] = useState(
+    () => profile.linkedinUrl,
+  )
   const [profileMessage, setProfileMessage] = useState('')
+  const [profileError, setProfileError] = useState('')
+  const [resume, setResume] = useState(null)
+  const [resumeMessage, setResumeMessage] = useState('')
+  const [resumeError, setResumeError] = useState('')
+  const [isReadingResume, setIsReadingResume] = useState(false)
+  const [skillSuggestions, setSkillSuggestions] = useState(null)
+  const [selectedSuggestions, setSelectedSuggestions] = useState([])
+  const [resumeText, setResumeText] = useState('')
+  const [linkedinMessage, setLinkedinMessage] = useState('')
+  const [linkedinError, setLinkedinError] = useState('')
+  const [isReadingLinkedin, setIsReadingLinkedin] = useState(false)
+  const [linkedinSuggestions, setLinkedinSuggestions] = useState(null)
+  const [selectedLinkedinSkills, setSelectedLinkedinSkills] = useState([])
+  const [selectedLinkedinRoles, setSelectedLinkedinRoles] = useState([])
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
@@ -350,6 +400,23 @@ function App() {
     if (isFormOpen && !dialog.open) dialog.showModal()
     if (!isFormOpen && dialog.open) dialog.close()
   }, [isFormOpen])
+
+  useEffect(() => {
+    let cancelled = false
+
+    loadResumeFile()
+      .then((stored) => {
+        if (!cancelled && stored) setResume(stored)
+      })
+      .catch(() => {
+        // Sem acesso ao IndexedDB o app continua funcionando; o erro
+        // aparece se a pessoa tentar anexar um currículo.
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const visibleApplications = useMemo(
     () =>
@@ -402,6 +469,7 @@ function App() {
       setProfile(saved)
       setProfileSkillsText(saved.skills.map(getProfileSkillLabel).join(', '))
       setProfileRolesText(saved.desiredRoles.join(', '))
+      setProfileLinkedinText(saved.linkedinUrl)
       setProfileMessage(
         saved.skills.length > 0
           ? 'Perfil salvo. As vagas agora mostram a compatibilidade com você.'
@@ -418,9 +486,22 @@ function App() {
 
   function handleProfileSubmit(event) {
     event.preventDefault()
+
+    if (
+      profileLinkedinText.trim() &&
+      !normalizeLinkedInUrl(profileLinkedinText)
+    ) {
+      setProfileError(
+        'Confira o link do LinkedIn: ele precisa ser do seu perfil, como linkedin.com/in/seu-nome.',
+      )
+      return
+    }
+
+    setProfileError('')
     applyProfile({
       skills: parseProfileList(profileSkillsText),
       desiredRoles: parseProfileList(profileRolesText),
+      linkedinUrl: profileLinkedinText,
     })
   }
 
@@ -429,6 +510,194 @@ function App() {
       ...profile,
       skills: profile.skills.filter((item) => item !== skill),
     })
+  }
+
+  function showSkillSuggestions(text) {
+    const suggestions = suggestSkillsFromText(text, profile.skills)
+    setSkillSuggestions(suggestions)
+    setSelectedSuggestions(suggestions)
+  }
+
+  async function handleResumeFileChange(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+
+    setResumeError('')
+    setResumeMessage('')
+    setSkillSuggestions(null)
+    setIsReadingResume(true)
+
+    try {
+      const meta = createResumeMeta(file)
+      const storedFile = new Blob([file], { type: meta.type })
+      await saveResumeFile(storedFile, meta)
+      setResume({ meta, blob: storedFile })
+      setResumeMessage(
+        `Currículo "${meta.name}" anexado. Ele fica guardado só neste navegador.`,
+      )
+
+      const text = await extractResumeText(file)
+      if (!text) {
+        setResumeError(
+          'Currículo anexado, mas não consegui ler texto dele — pode ser um arquivo escaneado (só imagem) ou sem texto selecionável. Cole o texto do currículo abaixo para eu sugerir suas habilidades.',
+        )
+        return
+      }
+      showSkillSuggestions(text)
+    } catch (error) {
+      setResumeError(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível anexar o currículo.',
+      )
+    } finally {
+      setIsReadingResume(false)
+    }
+  }
+
+  function handleAnalyzeResumeText() {
+    setResumeError('')
+    setResumeMessage('')
+
+    if (!resumeText.trim()) {
+      setResumeError('Cole o texto do seu currículo para eu analisar.')
+      return
+    }
+
+    showSkillSuggestions(resumeText)
+  }
+
+  function handleToggleSuggestion(skillId) {
+    setSelectedSuggestions((current) =>
+      current.includes(skillId)
+        ? current.filter((item) => item !== skillId)
+        : [...current, skillId],
+    )
+  }
+
+  function handleConfirmSuggestions() {
+    if (selectedSuggestions.length > 0) {
+      applyProfile({
+        ...profile,
+        skills: [...profile.skills, ...selectedSuggestions],
+      })
+    }
+    setSkillSuggestions(null)
+    setSelectedSuggestions([])
+  }
+
+  async function handleLinkedinFileChange(event) {
+    const files = [...(event.target.files ?? [])]
+    event.target.value = ''
+    if (files.length === 0) return
+
+    setLinkedinError('')
+    setLinkedinMessage('')
+    setLinkedinSuggestions(null)
+    setIsReadingLinkedin(true)
+
+    try {
+      const imported = await parseLinkedInImportFiles(files)
+      const suggestions = suggestFromLinkedInImport(imported, profile)
+      const skillsFromPositions = suggestSkillsFromText(
+        imported.positionText,
+        [...profile.skills, ...suggestions.skills],
+      )
+      const nextSuggestions = {
+        skills: [...suggestions.skills, ...skillsFromPositions],
+        roles: suggestions.roles,
+      }
+
+      if (
+        nextSuggestions.skills.length === 0 &&
+        nextSuggestions.roles.length === 0
+      ) {
+        setLinkedinMessage(
+          'Li a exportação do LinkedIn, mas as habilidades e cargos encontrados já estão no seu perfil.',
+        )
+        return
+      }
+
+      setLinkedinSuggestions(nextSuggestions)
+      setSelectedLinkedinSkills(nextSuggestions.skills)
+      setSelectedLinkedinRoles(nextSuggestions.roles)
+      setLinkedinMessage(
+        'Exportação do LinkedIn lida neste navegador. Confirme abaixo o que entra no seu perfil.',
+      )
+    } catch (error) {
+      setLinkedinError(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível importar a exportação do LinkedIn.',
+      )
+    } finally {
+      setIsReadingLinkedin(false)
+    }
+  }
+
+  function handleToggleLinkedinSkill(skill) {
+    setSelectedLinkedinSkills((current) =>
+      current.includes(skill)
+        ? current.filter((item) => item !== skill)
+        : [...current, skill],
+    )
+  }
+
+  function handleToggleLinkedinRole(role) {
+    setSelectedLinkedinRoles((current) =>
+      current.includes(role)
+        ? current.filter((item) => item !== role)
+        : [...current, role],
+    )
+  }
+
+  function handleConfirmLinkedinSuggestions() {
+    if (selectedLinkedinSkills.length > 0 || selectedLinkedinRoles.length > 0) {
+      applyProfile({
+        ...profile,
+        skills: [...profile.skills, ...selectedLinkedinSkills],
+        desiredRoles: [...profile.desiredRoles, ...selectedLinkedinRoles],
+      })
+    }
+    setLinkedinSuggestions(null)
+    setSelectedLinkedinSkills([])
+    setSelectedLinkedinRoles([])
+  }
+
+  async function handleRemoveResume() {
+    const confirmed = window.confirm(
+      'Remover o currículo anexado deste navegador? As candidaturas já salvas mantêm o registro do arquivo usado.',
+    )
+    if (!confirmed) return
+
+    try {
+      await deleteResumeFile()
+      setResume(null)
+      setResumeMessage('Currículo removido deste navegador.')
+      setResumeError('')
+    } catch (error) {
+      setResumeError(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível remover o currículo.',
+      )
+    }
+  }
+
+  function openResume(download) {
+    if (!resume) return
+
+    const url = URL.createObjectURL(resume.blob)
+    const link = document.createElement('a')
+    link.href = url
+    if (download) link.download = resume.meta.name
+    else {
+      link.target = '_blank'
+      link.rel = 'noopener noreferrer'
+    }
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
   }
 
   function openCreateForm() {
@@ -461,10 +730,17 @@ function App() {
     event.preventDefault()
 
     try {
-      const application = createApplication(form, {
-        id: editingApplication?.id,
-        createdAt: editingApplication?.createdAt,
-      })
+      // Registra o currículo atual do perfil; sem currículo anexado,
+      // preserva o registro que a candidatura já tinha.
+      const resumeReference =
+        createResumeReference(resume?.meta) ?? editingApplication?.resume
+      const application = createApplication(
+        { ...form, resume: resumeReference },
+        {
+          id: editingApplication?.id,
+          createdAt: editingApplication?.createdAt,
+        },
+      )
 
       if (editingApplication) {
         updateApplications(
@@ -784,6 +1060,17 @@ function App() {
               value={profileRolesText}
             />
           </label>
+          <label className="form-field profile-linkedin-field">
+            <span>LinkedIn (opcional)</span>
+            <input
+              autoComplete="url"
+              inputMode="url"
+              maxLength={200}
+              onChange={(event) => setProfileLinkedinText(event.target.value)}
+              placeholder="linkedin.com/in/seu-nome"
+              value={profileLinkedinText}
+            />
+          </label>
           <button className="primary-button profile-save" type="submit">
             Salvar perfil
           </button>
@@ -807,11 +1094,293 @@ function App() {
           </ul>
         )}
 
+        {profile.linkedinUrl && (
+          <p className="profile-linkedin-link">
+            LinkedIn:{' '}
+            <a
+              href={profile.linkedinUrl}
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              {profile.linkedinUrl.replace('https://www.', '')}
+              <Icon name="external" />
+            </a>
+          </p>
+        )}
+
+        {profileError && (
+          <p className="form-error" role="alert">
+            {profileError}
+          </p>
+        )}
         {profileMessage && (
           <p aria-live="polite" className="profile-message" role="status">
             {profileMessage}
           </p>
         )}
+
+        <div className="resume-block">
+          <h3>Meu currículo</h3>
+          <p className="resume-description">
+            Anexe seu currículo em {RESUME_FORMAT_LABELS.join(', ')} (até{' '}
+            {formatFileSize(MAX_RESUME_SIZE_BYTES)}). Ele fica guardado só
+            neste navegador, serve para sugerir suas habilidades e é
+            registrado nas candidaturas que você salvar. O formato .doc
+            antigo não é aceito; salve como DOCX ou PDF.
+          </p>
+
+          {resume ? (
+            <div className="resume-current">
+              <span className="resume-file-icon">
+                <Icon name="file" />
+              </span>
+              <div className="resume-file-info">
+                <strong>{resume.meta.name}</strong>
+                <span>
+                  {formatFileSize(resume.meta.size)} · anexado em{' '}
+                  {formatDate(resume.meta.attachedAt)}
+                </span>
+              </div>
+              <div className="resume-actions">
+                <button
+                  className="secondary-button"
+                  onClick={() => openResume(false)}
+                  type="button"
+                >
+                  Abrir
+                </button>
+                <button
+                  className="secondary-button"
+                  onClick={() => openResume(true)}
+                  type="button"
+                >
+                  Baixar
+                </button>
+                <label className="secondary-button resume-upload">
+                  Substituir
+                  <input
+                    accept={RESUME_ACCEPT}
+                    aria-label="Substituir currículo"
+                    className="resume-file-input"
+                    disabled={isReadingResume}
+                    onChange={handleResumeFileChange}
+                    type="file"
+                  />
+                </label>
+                <button
+                  className="text-button resume-remove"
+                  onClick={handleRemoveResume}
+                  type="button"
+                >
+                  Remover
+                </button>
+              </div>
+            </div>
+          ) : (
+            <label className="secondary-button resume-upload">
+              <Icon name="file" />
+              {isReadingResume ? 'Lendo o currículo...' : 'Anexar currículo'}
+              <input
+                accept={RESUME_ACCEPT}
+                aria-label="Anexar currículo"
+                className="resume-file-input"
+                disabled={isReadingResume}
+                onChange={handleResumeFileChange}
+                type="file"
+              />
+            </label>
+          )}
+
+          {isReadingResume && resume && (
+            <p aria-live="polite" className="resume-status" role="status">
+              Lendo o currículo...
+            </p>
+          )}
+
+          {resumeError && (
+            <p className="form-error" role="alert">
+              {resumeError}
+            </p>
+          )}
+          {resumeMessage && (
+            <p aria-live="polite" className="profile-message" role="status">
+              {resumeMessage}
+            </p>
+          )}
+
+          {skillSuggestions !== null &&
+            (skillSuggestions.length > 0 ? (
+              <fieldset className="resume-suggestions">
+                <legend>
+                  Habilidades encontradas no currículo — confirme quais
+                  entram no seu perfil:
+                </legend>
+                <div className="resume-suggestion-list">
+                  {skillSuggestions.map((skillId) => (
+                    <label className="resume-suggestion" key={skillId}>
+                      <input
+                        checked={selectedSuggestions.includes(skillId)}
+                        onChange={() => handleToggleSuggestion(skillId)}
+                        type="checkbox"
+                      />
+                      {getSkillLabel(skillId)}
+                    </label>
+                  ))}
+                </div>
+                <div className="resume-suggestion-actions">
+                  <button
+                    className="primary-button"
+                    disabled={selectedSuggestions.length === 0}
+                    onClick={handleConfirmSuggestions}
+                    type="button"
+                  >
+                    Adicionar ao perfil
+                  </button>
+                  <button
+                    className="text-button"
+                    onClick={() => setSkillSuggestions(null)}
+                    type="button"
+                  >
+                    Agora não
+                  </button>
+                </div>
+              </fieldset>
+            ) : (
+              <p aria-live="polite" className="resume-status" role="status">
+                Não encontrei habilidades novas no currículo — ou elas já
+                estão no seu perfil. Você pode adicionar manualmente acima.
+              </p>
+            ))}
+
+          <div className="resume-text-alternative">
+            <label className="form-field">
+              <span>Ou cole o texto do seu currículo</span>
+              <textarea
+                maxLength={20000}
+                onChange={(event) => setResumeText(event.target.value)}
+                placeholder="Cole aqui o texto do currículo para eu sugerir suas habilidades..."
+                rows="4"
+                value={resumeText}
+              />
+            </label>
+            <button
+              className="secondary-button"
+              onClick={handleAnalyzeResumeText}
+              type="button"
+            >
+              Analisar texto e sugerir habilidades
+            </button>
+          </div>
+        </div>
+        <div className="linkedin-block">
+          <h3>Importar do LinkedIn</h3>
+          <p className="resume-description">
+            O login com LinkedIn não libera habilidades nem experiências para
+            outros aplicativos. Para usar seus dados aqui, importe a
+            exportação da sua própria conta: no LinkedIn, abra{' '}
+            <strong>
+              Configurações → Privacidade de dados → Obter uma cópia dos seus
+              dados
+            </strong>
+            , baixe o arquivo e selecione aqui o ZIP ou os CSVs{' '}
+            <strong>Skills.csv</strong> e <strong>Positions.csv</strong>. A
+            leitura é local e nada entra no perfil sem sua confirmação.
+          </p>
+
+          <label className="secondary-button resume-upload">
+            <Icon name="file" />
+            {isReadingLinkedin
+              ? 'Lendo a exportação...'
+              : 'Importar exportação do LinkedIn'}
+            <input
+              accept=".zip,.csv,application/zip,text/csv"
+              aria-label="Importar exportação do LinkedIn em ZIP ou CSV"
+              className="resume-file-input"
+              disabled={isReadingLinkedin}
+              multiple
+              onChange={handleLinkedinFileChange}
+              type="file"
+            />
+          </label>
+
+          {linkedinError && (
+            <p className="form-error" role="alert">
+              {linkedinError}
+            </p>
+          )}
+          {linkedinMessage && (
+            <p aria-live="polite" className="profile-message" role="status">
+              {linkedinMessage}
+            </p>
+          )}
+
+          {linkedinSuggestions && (
+            <fieldset className="resume-suggestions">
+              <legend>
+                Encontrado no seu LinkedIn — confirme o que entra no perfil:
+              </legend>
+
+              {linkedinSuggestions.skills.length > 0 && (
+                <>
+                  <h4 className="linkedin-suggestion-title">Habilidades</h4>
+                  <div className="resume-suggestion-list">
+                    {linkedinSuggestions.skills.map((skill) => (
+                      <label className="resume-suggestion" key={skill}>
+                        <input
+                          checked={selectedLinkedinSkills.includes(skill)}
+                          onChange={() => handleToggleLinkedinSkill(skill)}
+                          type="checkbox"
+                        />
+                        {getSkillLabel(skill)}
+                      </label>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {linkedinSuggestions.roles.length > 0 && (
+                <>
+                  <h4 className="linkedin-suggestion-title">
+                    Cargos desejados
+                  </h4>
+                  <div className="resume-suggestion-list">
+                    {linkedinSuggestions.roles.map((role) => (
+                      <label className="resume-suggestion" key={role}>
+                        <input
+                          checked={selectedLinkedinRoles.includes(role)}
+                          onChange={() => handleToggleLinkedinRole(role)}
+                          type="checkbox"
+                        />
+                        {role}
+                      </label>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              <div className="resume-suggestion-actions">
+                <button
+                  className="primary-button"
+                  disabled={
+                    selectedLinkedinSkills.length === 0 &&
+                    selectedLinkedinRoles.length === 0
+                  }
+                  onClick={handleConfirmLinkedinSuggestions}
+                  type="button"
+                >
+                  Adicionar ao perfil
+                </button>
+                <button
+                  className="text-button"
+                  onClick={() => setLinkedinSuggestions(null)}
+                  type="button"
+                >
+                  Agora não
+                </button>
+              </div>
+            </fieldset>
+          )}
+        </div>
       </section>
 
       <section aria-label="Resumo das candidaturas" className="stats-grid">
@@ -1055,6 +1624,13 @@ function App() {
               />
             </label>
           </div>
+
+          {resume && (
+            <p className="form-resume-note">
+              <Icon name="file" />O currículo atual ({resume.meta.name}) será
+              registrado nesta candidatura.
+            </p>
+          )}
 
           {formError && (
             <p className="form-error" role="alert">

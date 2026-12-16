@@ -891,6 +891,23 @@
   white-space: pre-wrap;
 }
 
+.application-resume {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  color: #6f7080;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.application-resume .icon {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
+  color: #65559b;
+}
+
 .application-actions {
   display: flex;
   gap: 4px;
@@ -1071,6 +1088,23 @@
   font-size: 12px;
 }
 
+.form-resume-note {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 15px 0 0;
+  color: #6f7080;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.form-resume-note .icon {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  color: #65559b;
+}
+
 .dialog-actions {
   display: flex;
   justify-content: flex-end;
@@ -1139,6 +1173,37 @@ a:focus-visible {
   min-height: 40px;
 }
 
+.profile-linkedin-field {
+  grid-column: 1 / span 2;
+}
+
+.profile-linkedin-link {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 14px 0 0;
+  color: #6f7080;
+  font-size: 12px;
+}
+
+.profile-linkedin-link a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #65559b;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.profile-linkedin-link a:hover {
+  text-decoration: underline;
+}
+
+.profile-linkedin-link .icon {
+  width: 12px;
+  height: 12px;
+}
+
 .profile-skills {
   display: flex;
   flex-wrap: wrap;
@@ -1187,6 +1252,176 @@ a:focus-visible {
   color: #4d8d6a;
   font-size: 12px;
   line-height: 1.5;
+}
+
+.resume-block,
+.linkedin-block {
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.resume-block h3,
+.linkedin-block h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.resume-description {
+  max-width: 640px;
+  margin: 7px 0 14px;
+  color: #6f7080;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.resume-upload {
+  position: relative;
+  cursor: pointer;
+}
+
+.resume-upload:focus-within {
+  outline: 3px solid #9a84d5;
+  outline-offset: 3px;
+}
+
+.resume-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.resume-current {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 13px;
+  padding: 13px 15px;
+  border: 1px solid #e3ddf2;
+  border-radius: 12px;
+  background: #faf9fc;
+}
+
+.resume-file-icon {
+  display: inline-grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: 10px;
+  background: #f1ecf8;
+  color: #65559b;
+}
+
+.resume-file-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  margin-right: auto;
+}
+
+.resume-file-info strong {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resume-file-info span {
+  color: #77788a;
+  font-size: 11px;
+}
+
+.resume-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.resume-remove:hover {
+  color: #aa463b;
+}
+
+.resume-status {
+  margin: 14px 0 0;
+  color: #6f7080;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.resume-suggestions {
+  margin: 16px 0 0;
+  padding: 15px;
+  border: 1px solid #e3ddf2;
+  border-radius: 12px;
+  background: #faf9fc;
+}
+
+.resume-suggestions legend {
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.resume-suggestion-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.resume-suggestion {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 11px;
+  border: 1px solid #ddd4ef;
+  border-radius: 99px;
+  background: #fff;
+  color: #65559b;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 620;
+}
+
+.resume-suggestion:has(input:checked) {
+  border-color: #b7a6dd;
+  background: #f1ecf8;
+}
+
+.resume-suggestion input {
+  accent-color: #65559b;
+}
+
+.resume-suggestion-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.resume-text-alternative {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.resume-text-alternative .secondary-button {
+  justify-self: start;
+}
+
+.linkedin-suggestion-title {
+  margin: 14px 0 0;
+  font-size: 12px;
+}
+
+.linkedin-suggestion-title:first-of-type {
+  margin-top: 6px;
 }
 
 .match-summary {
@@ -1239,6 +1474,10 @@ a:focus-visible {
 @media (max-width: 760px) {
   .profile-form {
     grid-template-columns: 1fr;
+  }
+
+  .profile-linkedin-field {
+    grid-column: auto;
   }
 
   .profile-save {

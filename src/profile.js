@@ -1,3 +1,4 @@
+import { normalizeLinkedInUrl } from './linkedin.js'
 import { getSkillLabel, normalizeSkillName, normalizeText } from './skills.js'
 
 export const PROFILE_STORAGE_KEY = 'trilha-de-vagas.profile.v1'
@@ -6,7 +7,7 @@ const MAX_SKILLS = 50
 const MAX_DESIRED_ROLES = 10
 const MAX_ITEM_LENGTH = 60
 
-export const EMPTY_PROFILE = { skills: [], desiredRoles: [] }
+export const EMPTY_PROFILE = { skills: [], desiredRoles: [], linkedinUrl: '' }
 
 // Separa uma lista digitada ("React, Node.js; MySQL") em itens limpos.
 export function parseProfileList(value) {
@@ -59,12 +60,18 @@ function normalizeDesiredRoles(desiredRoles) {
   return normalized
 }
 
-export function createProfile({ skills = [], desiredRoles = [] } = {}) {
+export function createProfile({
+  skills = [],
+  desiredRoles = [],
+  linkedinUrl = '',
+} = {}) {
   return {
     skills: normalizeSkills(Array.isArray(skills) ? skills : []),
     desiredRoles: normalizeDesiredRoles(
       Array.isArray(desiredRoles) ? desiredRoles : [],
     ),
+    // URL inválida ou de outro site é descartada, nunca guardada.
+    linkedinUrl: normalizeLinkedInUrl(linkedinUrl),
   }
 }
 
@@ -75,7 +82,10 @@ function isValidProfile(profile) {
     Array.isArray(profile.skills) &&
     profile.skills.every((skill) => typeof skill === 'string') &&
     Array.isArray(profile.desiredRoles) &&
-    profile.desiredRoles.every((role) => typeof role === 'string')
+    profile.desiredRoles.every((role) => typeof role === 'string') &&
+    // Perfis salvos antes do campo LinkedIn não o têm; continuam válidos.
+    (profile.linkedinUrl === undefined ||
+      typeof profile.linkedinUrl === 'string')
   )
 }
 
