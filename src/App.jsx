@@ -54,6 +54,19 @@ import {
   writeSessionFlag,
 } from './chunkReload.js'
 import { partitionRelatedJobs } from './relatedJobs.js'
+import { buildStudyPlan } from './studyPlan.js'
+import {
+  getSearchStats,
+  getStaleApplications,
+} from './applicationInsights.js'
+import {
+  classifyJobModality,
+  filterJobs,
+  formatSalary,
+  groupDuplicateJobs,
+  MODALITY_LABELS,
+  MODALITY_OPTIONS,
+} from './jobFilters.js'
 import {
   backupFileName,
   base64ToBytes,
@@ -332,9 +345,27 @@ function JobResultCard({ job, match, suggestionReasons = [], onTrack }) {
       <p className="job-company">{job.company}</p>
       <div className="job-result-details">
         <span>{job.location}</span>
-        {job.remote && <span className="job-tag">Remoto</span>}
+        <span className="job-tag">
+          {MODALITY_LABELS[classifyJobModality(job)]}
+        </span>
         {job.jobType && <span className="job-tag">{job.jobType}</span>}
+        {formatSalary(job) && (
+          <span className="job-tag job-salary">{formatSalary(job)}</span>
+        )}
       </div>
+      {job.alsoOn?.length > 0 && (
+        <p className="job-also-on">
+          Também em:{' '}
+          {job.alsoOn.map((other, index) => (
+            <span key={other.sourceUrl}>
+              {index > 0 && ', '}
+              <a href={other.sourceUrl} rel="noopener noreferrer" target="_blank">
+                {other.sourceName}
+              </a>
+            </span>
+          ))}
+        </p>
+      )}
       {job.tags.length > 0 && (
         <div aria-label="Competências" className="job-tags">
           {job.tags.slice(0, 4).map((tag) => (
@@ -374,7 +405,7 @@ function JobResultCard({ job, match, suggestionReasons = [], onTrack }) {
   )
 }
 
-function ApplicationCard({ application, match, onEdit, onDelete }) {
+function ApplicationCard({ application, match, stale, onEdit, onDelete, onQuickStatus }) {
   const statusLabel =
     APPLICATION_STATUSES.find((status) => status.id === application.status)
       ?.label ?? 'Status desconhecido'
@@ -426,6 +457,40 @@ function ApplicationCard({ application, match, onEdit, onDelete }) {
           </p>
         )}
         <MatchBadge match={match} />
+        {stale && (
+          <div className={`stale-reminder stale-${stale.level}`}>
+            <p>
+              <Icon name="clock" /> Sem atualização há {stale.days}{' '}
+              {stale.days === 1 ? 'dia' : 'dias'} — vale um follow-up ou
+              atualizar o status.
+            </p>
+            <div className="stale-actions">
+              {application.status === 'applied' && (
+                <button
+                  className="stale-action-button"
+                  onClick={() => onQuickStatus(application, 'interview')}
+                  type="button"
+                >
+                  Marcar entrevista
+                </button>
+              )}
+              <button
+                className="stale-action-button"
+                onClick={() => onQuickStatus(application, 'closed')}
+                type="button"
+              >
+                Encerrar processo
+              </button>
+              <button
+                className="stale-action-button"
+                onClick={() => onEdit(application)}
+                type="button"
+              >
+                Atualizar
+              </button>
+            </div>
+          </div>
+        )}
       </div>
       <div className="application-actions">
         <button
@@ -462,6 +527,8 @@ function App() {
   const [applicationMinScore, setApplicationMinScore] = useState(0)
   const [jobSort, setJobSort] = useState('relevance')
   const [jobMinScore, setJobMinScore] = useState(0)
+  const [jobModality, setJobModality] = useState('all')
+  const [jobMinSalary, setJobMinSalary] = useState('')
   const [dismissedSearchTags, setDismissedSearchTags] = useState([])
   const [onlineQuery, setOnlineQuery] = useState('')
   const [onlineLocation, setOnlineLocation] = useState('')
@@ -608,10 +675,24 @@ function App() {
   const highMatchApplicationCount = hasProfile
     ? countHighMatches(filteredApplications, applicationScore)
     : 0
+  // A mesma vaga em fontes diferentes vira um cartão só, com links para
+  // as outras fontes ("Também em").
+  const { jobs: uniqueJobs, duplicatesRemoved } = useMemo(
+    () => groupDuplicateJobs(jobResults),
+    [jobResults],
+  )
+  const {
+    visible: filteredJobs,
+    hiddenCount: hiddenByJobFilters,
+    keptWithoutInfo: keptWithoutJobInfo,
+  } = filterJobs(uniqueJobs, {
+    modality: jobModality,
+    minSalary: Number(jobMinSalary) || 0,
+  })
   const jobMatches = useMemo(() => {
     if (!hasProfile) return new Map()
     return new Map(
-      jobResults.map((job) => [
+      uniqueJobs.map((job) => [
         job.id,
         matchJob(profile, {
           title: job.title,
@@ -619,14 +700,25 @@ function App() {
         }),
       ]),
     )
-  }, [jobResults, profile, hasProfile])
+  }, [uniqueJobs, profile, hasProfile])
   const jobScore = (job) => jobMatches.get(job.id)?.score ?? null
   // Vagas de compatibilidade parcial saem da lista principal e viram
   // sugestões em área própria ("Também podem interessar"); assim o filtro
   // de nota mínima não as esconde nem as conta como escondidas.
   const { primary: primaryJobs, suggestions: relatedJobs } = hasProfile
-    ? partitionRelatedJobs(jobResults, (job) => jobMatches.get(job.id), profile)
-    : { primary: jobResults, suggestions: [] }
+    ? partitionRelatedJobs(filteredJobs, (job) => jobMatches.get(job.id), profile)
+    : { primary: filteredJobs, suggestions: [] }
+  const studyPlan = hasProfile
+    ? buildStudyPlan([
+        ...jobMatches.values(),
+        ...applicationMatches.values(),
+      ])
+    : []
+  const staleApplications = getStaleApplications(applications)
+  const staleById = new Map(
+    staleApplications.map((item) => [item.application.id, item]),
+  )
+  const searchStats = getSearchStats(applications)
   const { visible: scoredJobs, hiddenCount: hiddenJobCount } = hasProfile
     ? filterByMinScore(primaryJobs, jobScore, jobMinScore)
     : { visible: primaryJobs, hiddenCount: 0 }
@@ -636,7 +728,7 @@ function App() {
       ? sortByMatchScore(scoredJobs, jobScore)
       : scoredJobs
   const highMatchJobCount = hasProfile
-    ? countHighMatches(jobResults, jobScore)
+    ? countHighMatches(uniqueJobs, jobScore)
     : 0
   const searchTags = suggestSearchTags(profile).filter(
     (tag) => !dismissedSearchTags.includes(tag),
@@ -1254,6 +1346,16 @@ function App() {
     )
   }
 
+  function handleQuickStatus(application, status) {
+    updateApplications(
+      applications.map((item) =>
+        item.id === application.id
+          ? { ...item, status, updatedAt: new Date().toISOString() }
+          : item,
+      ),
+    )
+  }
+
   function handleDialogClick(event) {
     if (event.target === dialogRef.current) closeForm()
   }
@@ -1444,6 +1546,71 @@ function App() {
             </p>
           )}
 
+          {!isSearching && jobResults.length > 0 && (
+            <div className="job-filters">
+              <label className="match-control-field" htmlFor="job-modality">
+                <span>Modalidade</span>
+                <select
+                  id="job-modality"
+                  onChange={(event) => {
+                    setJobModality(event.target.value)
+                    setVisibleJobCount(20)
+                  }}
+                  value={jobModality}
+                >
+                  {MODALITY_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="match-control-field" htmlFor="job-min-salary">
+                <span>Salário mensal mínimo</span>
+                <input
+                  id="job-min-salary"
+                  inputMode="numeric"
+                  min="0"
+                  onChange={(event) => {
+                    setJobMinSalary(event.target.value)
+                    setVisibleJobCount(20)
+                  }}
+                  placeholder="Ex.: 5000"
+                  type="number"
+                  value={jobMinSalary}
+                />
+              </label>
+              <p aria-live="polite" className="match-controls-summary">
+                {duplicatesRemoved > 0 && (
+                  <>
+                    {duplicatesRemoved}{' '}
+                    {duplicatesRemoved === 1
+                      ? 'vaga duplicada agrupada'
+                      : 'vagas duplicadas agrupadas'}{' '}
+                    entre as fontes.{' '}
+                  </>
+                )}
+                {hiddenByJobFilters > 0 && (
+                  <>
+                    {hiddenByJobFilters}{' '}
+                    {hiddenByJobFilters === 1
+                      ? 'vaga escondida'
+                      : 'vagas escondidas'}{' '}
+                    pelos filtros de modalidade/salário.{' '}
+                  </>
+                )}
+                {keptWithoutJobInfo > 0 &&
+                  (jobModality !== 'all' || Number(jobMinSalary) > 0) && (
+                    <>
+                      Vagas sem modalidade ou salário informados continuam
+                      visíveis para você não perder oportunidade por falta de
+                      dado da fonte.
+                    </>
+                  )}
+              </p>
+            </div>
+          )}
+
           {!isSearching && jobResults.length > 0 && hasProfile && (
             <MatchControls
               highCount={highMatchJobCount}
@@ -1613,6 +1780,38 @@ function App() {
             legitimidade das empresas. Confira a vaga no site de origem e nunca
             pague para participar de um processo seletivo.
           </p>
+        </section>
+      )}
+
+      {hasProfile && studyPlan.length > 0 && (
+        <section aria-labelledby="study-plan-title" className="study-plan-section">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">PLANO DE ESTUDOS</p>
+              <h2 id="study-plan-title">
+                O que estudar para destravar mais vagas
+              </h2>
+              <p className="section-description">
+                Habilidades que mais faltam nas vagas desta busca e nas suas
+                candidaturas, ordenadas pelo impacto na compatibilidade.
+              </p>
+            </div>
+          </div>
+          <ol className="study-plan-list">
+            {studyPlan.map((item) => (
+              <li className="study-plan-item" key={item.skillId}>
+                <strong>{item.label}</strong>
+                <span>
+                  falta em {item.jobCount}{' '}
+                  {item.jobCount === 1 ? 'vaga' : 'vagas'}
+                  {item.unlockCount > 0 &&
+                    ` · subiria a faixa de compatibilidade em ${item.unlockCount} ${
+                      item.unlockCount === 1 ? 'vaga' : 'vagas'
+                    }`}
+                </span>
+              </li>
+            ))}
+          </ol>
         </section>
       )}
 
@@ -2096,6 +2295,17 @@ function App() {
         </div>
       </section>
 
+      {staleApplications.length > 0 && (
+        <p aria-live="polite" className="stale-summary" role="status">
+          <Icon name="clock" /> {staleApplications.length}{' '}
+          {staleApplications.length === 1
+            ? 'candidatura aguardando retorno'
+            : 'candidaturas aguardando retorno'}{' '}
+          há mais de uma semana. Veja os destaques nos cartões abaixo para
+          fazer follow-up ou atualizar o status.
+        </p>
+      )}
+
       <section aria-label="Resumo das candidaturas" className="stats-grid">
         <StatCard
           icon="briefcase"
@@ -2122,6 +2332,46 @@ function App() {
           value={stats.offers}
         />
       </section>
+
+      {applications.length > 0 && (
+        <section aria-labelledby="search-stats-title" className="search-stats-section">
+          <h2 id="search-stats-title">Estatísticas da sua busca</h2>
+          <ul className="search-stats-list">
+            <li>
+              <strong>{searchStats.total}</strong>{' '}
+              {searchStats.total === 1
+                ? 'oportunidade acompanhada'
+                : 'oportunidades acompanhadas'}
+            </li>
+            <li>
+              <strong>{searchStats.sent}</strong> candidaturas enviadas em
+              processo
+            </li>
+            <li>
+              <strong>
+                {searchStats.advanceRate === null
+                  ? '—'
+                  : `${searchStats.advanceRate}%`}
+              </strong>{' '}
+              de avanço para entrevista ou oferta
+            </li>
+            <li>
+              <strong>{searchStats.byStatus.closed}</strong> encerradas
+            </li>
+          </ul>
+          {searchStats.weekly.length > 1 && (
+            <p className="search-stats-weekly">
+              Candidaturas por semana:{' '}
+              {searchStats.weekly
+                .map(
+                  (week) =>
+                    `${formatDate(week.weekStart)}: ${week.count}`,
+                )
+                .join(' · ')}
+            </p>
+          )}
+        </section>
+      )}
 
       <section aria-labelledby="applications-title" className="list-section">
         <div className="section-heading">
@@ -2200,12 +2450,14 @@ function App() {
           <div className="application-list">
             {visibleApplications.map((application) => (
               <ApplicationCard
-                application={application}
-                key={application.id}
-                match={applicationMatches.get(application.id)}
-                onDelete={handleDelete}
-                onEdit={openEditForm}
-              />
+                  application={application}
+                  key={application.id}
+                  match={applicationMatches.get(application.id)}
+                  onDelete={handleDelete}
+                  onEdit={openEditForm}
+                  onQuickStatus={handleQuickStatus}
+                  stale={staleById.get(application.id)}
+                />
             ))}
           </div>
         ) : (
