@@ -7,6 +7,7 @@ import {
   loadApplications,
   saveApplications,
 } from './applications.js'
+import { searchJobs } from './jobSearch.js'
 import './App.css'
 
 const FILTERS = [
@@ -96,12 +97,6 @@ function Icon({ name }) {
       </>
     ),
     close: <path d="m6 6 12 12M18 6 6 18" />,
-    sparkle: (
-      <>
-        <path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" />
-        <path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z" />
-      </>
-    ),
   }
 
   return (
@@ -133,6 +128,20 @@ function formatDate(value) {
   }).format(date)
 }
 
+function formatJobDate(value) {
+  if (!value) return 'Data não informada'
+
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return 'Data não informada'
+
+  return new Intl.DateTimeFormat('pt-BR', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date)
+}
+
 function StatCard({ icon, label, value, tone }) {
   return (
     <article className={`stat-card stat-${tone}`}>
@@ -143,6 +152,60 @@ function StatCard({ icon, label, value, tone }) {
         <span className="stat-label">{label}</span>
       </div>
       <strong className="stat-value">{value}</strong>
+    </article>
+  )
+}
+
+function JobResultCard({ job, onTrack }) {
+  return (
+    <article className="job-result-card">
+      <div className="job-result-topline">
+        <a
+          className="job-source"
+          href={job.sourceUrl}
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          {job.sourceName}
+          <Icon name="external" />
+        </a>
+        <time dateTime={job.postedAt}>{formatJobDate(job.postedAt)}</time>
+      </div>
+      <h3>{job.title}</h3>
+      <p className="job-company">{job.company}</p>
+      <div className="job-result-details">
+        <span>{job.location}</span>
+        {job.remote && <span className="job-tag">Remoto</span>}
+        {job.jobType && <span className="job-tag">{job.jobType}</span>}
+      </div>
+      {job.tags.length > 0 && (
+        <div aria-label="Competências" className="job-tags">
+          {job.tags.slice(0, 4).map((tag) => (
+            <span className="job-tag" key={tag}>
+              {tag}
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="job-result-actions">
+        <a
+          className="job-open-link"
+          href={job.sourceUrl}
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          Ver vaga no {job.sourceName}
+          <Icon name="external" />
+        </a>
+        <button
+          className="job-track-button"
+          onClick={() => onTrack(job)}
+          type="button"
+        >
+          <Icon name="plus" />
+          Acompanhar
+        </button>
+      </div>
     </article>
   )
 }
@@ -217,11 +280,20 @@ function App() {
   const [canPersist, setCanPersist] = useState(initialState.canPersist)
   const [search, setSearch] = useState('')
   const [activeFilter, setActiveFilter] = useState('all')
+  const [onlineQuery, setOnlineQuery] = useState('')
+  const [onlineLocation, setOnlineLocation] = useState('')
+  const [jobResults, setJobResults] = useState([])
+  const [jobSources, setJobSources] = useState([])
+  const [visibleJobCount, setVisibleJobCount] = useState(20)
+  const [hasSearched, setHasSearched] = useState(false)
+  const [isSearching, setIsSearching] = useState(false)
+  const [onlineSearchError, setOnlineSearchError] = useState('')
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [formError, setFormError] = useState('')
   const dialogRef = useRef(null)
+  const searchRequestRef = useRef(0)
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -318,6 +390,47 @@ function App() {
     }
   }
 
+  async function handleOnlineSearch(event) {
+    event.preventDefault()
+    const requestId = searchRequestRef.current + 1
+    searchRequestRef.current = requestId
+    setHasSearched(true)
+    setIsSearching(true)
+    setJobResults([])
+    setJobSources([])
+    setVisibleJobCount(20)
+    setOnlineSearchError('')
+
+    try {
+      const result = await searchJobs(onlineQuery, onlineLocation)
+      if (requestId !== searchRequestRef.current) return
+      setJobResults(result.jobs)
+      setJobSources(result.sources)
+    } catch (error) {
+      if (requestId !== searchRequestRef.current) return
+      setOnlineSearchError(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível carregar as vagas.',
+      )
+    } finally {
+      if (requestId === searchRequestRef.current) setIsSearching(false)
+    }
+  }
+
+  function openTrackJob(job) {
+    setEditingId(null)
+    setForm({
+      ...EMPTY_FORM,
+      title: job.title.slice(0, 100),
+      company: job.company.slice(0, 100),
+      url: job.sourceUrl,
+      notes: `Encontrada em ${job.sourceName}.`,
+    })
+    setFormError('')
+    setIsFormOpen(true)
+  }
+
   function handleDelete(application) {
     const confirmed = window.confirm(
       `Excluir a vaga de ${application.title} na ${application.company}?`,
@@ -357,37 +470,171 @@ function App() {
         <div className="hero-copy">
           <p className="eyebrow">
             <span />
-            SUA BUSCA, COM MAIS CLAREZA
+            VAGAS EM FONTES PÚBLICAS
           </p>
           <h1>
-            O próximo passo
+            Sua próxima
             <br />
-            da sua carreira <span>começa aqui.</span>
+            oportunidade <span>começa aqui.</span>
           </h1>
           <p className="hero-description">
-            Organize oportunidades, acompanhe processos seletivos e mantenha
-            cada detalhe importante ao seu alcance.
+            Pesquise vagas reais, compare oportunidades e acompanhe suas
+            candidaturas em um só lugar.
           </p>
-          <button className="primary-button" onClick={openCreateForm} type="button">
-            <Icon name="plus" />
-            Adicionar vaga
-          </button>
+          <p className="hero-source-note">
+            Resultados de Arbeitnow, Remote OK, Jobicy, RemoteJobs.org, We Work
+            Remotely e Adzuna Brasil.
+          </p>
         </div>
-        <aside className="hero-note">
-          <span className="note-icon">
-            <Icon name="sparkle" />
-          </span>
-          <p>
-            Um passo de cada vez.
-            <strong> Você está construindo seu caminho.</strong>
+        <aside className="job-search-panel">
+          <form className="job-search-form" onSubmit={handleOnlineSearch}>
+            <label className="online-search-field">
+              <span>Cargo ou palavras-chave</span>
+              <input
+                autoComplete="off"
+                maxLength={100}
+                onChange={(event) => setOnlineQuery(event.target.value)}
+                placeholder="Ex.: designer, analista de dados"
+                required
+                type="search"
+                value={onlineQuery}
+              />
+            </label>
+            <label className="online-search-field">
+              <span>Localidade</span>
+              <input
+                autoComplete="off"
+                maxLength={100}
+                onChange={(event) => setOnlineLocation(event.target.value)}
+                placeholder="Ex.: São Paulo, remoto"
+                type="search"
+                value={onlineLocation}
+              />
+            </label>
+            <button
+              className="primary-button job-search-submit"
+              disabled={isSearching}
+              type="submit"
+            >
+              <Icon name="search" />
+              {isSearching ? 'Buscando vagas...' : 'Buscar vagas'}
+            </button>
+          </form>
+          {onlineSearchError && (
+            <p className="form-error" role="alert">
+              {onlineSearchError}
+            </p>
+          )}
+          <p className="job-search-disclaimer">
+            A busca filtra os feeds localmente; o cargo e a localidade são
+            enviados à Adzuna. Confira o anúncio original antes de se candidatar.
           </p>
-          <div aria-hidden="true" className="note-decoration">
-            <span />
-            <span />
-            <span />
-          </div>
         </aside>
       </section>
+
+      {hasSearched && (
+        <section
+          aria-labelledby="job-results-title"
+          className="job-results-section"
+        >
+          <div className="results-heading">
+            <div>
+              <p className="eyebrow">RESULTADOS DA BUSCA</p>
+              <h2 id="job-results-title">
+                Vagas para “{onlineQuery.trim()}”
+              </h2>
+              <p className="section-description">
+                Os termos são comparados aos dados publicados pelas fontes.
+              </p>
+            </div>
+            {!isSearching && (
+              <span className="results-count">
+                {jobResults.length}{' '}
+                {jobResults.length === 1 ? 'vaga encontrada' : 'vagas encontradas'}
+              </span>
+            )}
+          </div>
+
+          {jobSources.length > 0 && (
+            <div aria-label="Status das fontes" className="job-source-status">
+              {jobSources.map((source) => (
+                <p
+                  className={`source-status source-${source.status}`}
+                  key={source.id}
+                >
+                  <a
+                    href={source.website}
+                    rel="noopener noreferrer"
+                    target="_blank"
+                  >
+                    {source.name}
+                  </a>
+                  {source.status === 'loaded'
+                    ? `: ${source.count} ${source.count === 1 ? 'resultado' : 'resultados'}`
+                    : `: ${source.error}`}
+                </p>
+              ))}
+            </div>
+          )}
+
+          {isSearching && (
+            <p aria-live="polite" className="search-loading" role="status">
+              Consultando as fontes de vagas...
+            </p>
+          )}
+
+          {!isSearching && jobResults.length > 0 && (
+            <>
+              <div className="job-results-grid">
+                {jobResults.slice(0, visibleJobCount).map((job) => (
+                  <JobResultCard
+                    job={job}
+                    key={job.id}
+                    onTrack={openTrackJob}
+                  />
+                ))}
+              </div>
+              {visibleJobCount < jobResults.length && (
+                <button
+                  className="show-more-button"
+                  onClick={() =>
+                    setVisibleJobCount((count) => count + 20)
+                  }
+                  type="button"
+                >
+                  Mostrar mais vagas
+                </button>
+              )}
+            </>
+          )}
+
+          {!isSearching && jobResults.length === 0 && (
+            <div className="search-empty-state">
+              <span className="empty-icon">
+                <Icon name="search" />
+              </span>
+              <h3>
+                {jobSources.length > 0 &&
+                jobSources.every((source) => source.status === 'error')
+                  ? 'Não foi possível consultar as fontes.'
+                  : 'Nenhuma vaga encontrada para essa busca.'}
+              </h3>
+              <p>
+                {jobSources.length > 0 &&
+                jobSources.every((source) => source.status === 'error')
+                  ? 'Tente novamente mais tarde ou confira os sites das fontes.'
+                  : 'Tente outras palavras-chave ou remova a localidade.'}
+              </p>
+            </div>
+          )}
+
+          <p className="online-search-safety">
+            As fontes não cobrem todas as vagas da internet nem verificam a
+            legitimidade das empresas. Confira a vaga no site de origem e nunca
+            pague para participar de um processo seletivo.
+          </p>
+        </section>
+      )}
 
       <section aria-label="Resumo das candidaturas" className="stats-grid">
         <StatCard
