@@ -1,6 +1,6 @@
 import { isValidResumeMeta } from './resume.js'
 
-// Guarda o PDF do currículo no IndexedDB do navegador. O arquivo nunca
+// Guarda o arquivo do currículo no IndexedDB do navegador. O arquivo nunca
 // sai do aparelho: nada aqui faz requisição de rede. Este módulo só roda
 // no navegador; os testes em Node usam apenas resume.js.
 

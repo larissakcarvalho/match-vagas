@@ -1173,6 +1173,37 @@ a:focus-visible {
   min-height: 40px;
 }
 
+.profile-linkedin-field {
+  grid-column: 1 / span 2;
+}
+
+.profile-linkedin-link {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 14px 0 0;
+  color: #6f7080;
+  font-size: 12px;
+}
+
+.profile-linkedin-link a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #65559b;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.profile-linkedin-link a:hover {
+  text-decoration: underline;
+}
+
+.profile-linkedin-link .icon {
+  width: 12px;
+  height: 12px;
+}
+
 .profile-skills {
   display: flex;
   flex-wrap: wrap;
@@ -1223,13 +1254,15 @@ a:focus-visible {
   line-height: 1.5;
 }
 
-.resume-block {
+.resume-block,
+.linkedin-block {
   margin-top: 22px;
   padding-top: 20px;
   border-top: 1px solid var(--line);
 }
 
-.resume-block h3 {
+.resume-block h3,
+.linkedin-block h3 {
   margin: 0;
   font-size: 15px;
 }
@@ -1382,6 +1415,15 @@ a:focus-visible {
   justify-self: start;
 }
 
+.linkedin-suggestion-title {
+  margin: 14px 0 0;
+  font-size: 12px;
+}
+
+.linkedin-suggestion-title:first-of-type {
+  margin-top: 6px;
+}
+
 .match-summary {
   margin-top: 13px;
 }
@@ -1432,6 +1474,10 @@ a:focus-visible {
 @media (max-width: 760px) {
   .profile-form {
     grid-template-columns: 1fr;
+  }
+
+  .profile-linkedin-field {
+    grid-column: auto;
   }
 
   .profile-save {

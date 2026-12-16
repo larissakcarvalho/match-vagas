@@ -4,6 +4,7 @@ import {
   createResumeMeta,
   createResumeReference,
   formatFileSize,
+  getResumeFormat,
   isValidResumeMeta,
   isValidResumeReference,
   MAX_RESUME_SIZE_BYTES,
@@ -26,11 +27,52 @@ test('accepts a PDF within the size limit', () => {
   )
 })
 
-test('rejects missing, non-PDF, empty and oversized files', () => {
+test('accepts DOCX, ODT, RTF and TXT resumes', () => {
+  const files = [
+    {
+      name: 'curriculo.docx',
+      type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      size: 1000,
+    },
+    {
+      name: 'curriculo.odt',
+      type: 'application/vnd.oasis.opendocument.text',
+      size: 1000,
+    },
+    { name: 'curriculo.rtf', type: 'text/rtf', size: 1000 },
+    { name: 'curriculo.txt', type: 'text/plain', size: 1000 },
+    // Sem tipo MIME, a extensão basta.
+    { name: 'Curriculo.DOCX', type: '', size: 1000 },
+  ]
+
+  for (const file of files) assert.doesNotThrow(() => validateResumeFile(file))
+  assert.equal(getResumeFormat(files[0]), 'docx')
+  assert.equal(getResumeFormat(files[3]), 'txt')
+})
+
+test('rejects missing, unsupported, mismatched, empty and oversized files', () => {
   assert.throws(() => validateResumeFile(null), /Escolha um arquivo/)
   assert.throws(
-    () => validateResumeFile({ name: 'curriculo.docx', type: '', size: 1000 }),
-    /precisa ser um arquivo PDF/,
+    () => validateResumeFile({ name: 'curriculo.png', type: 'image/png', size: 1000 }),
+    /formatos: PDF, DOCX, ODT, RTF, TXT/,
+  )
+  assert.throws(
+    () =>
+      validateResumeFile({
+        name: 'curriculo.doc',
+        type: 'application/msword',
+        size: 1000,
+      }),
+    /formato \.doc antigo não é aceito/,
+  )
+  assert.throws(
+    () =>
+      validateResumeFile({
+        name: 'curriculo.pdf',
+        type: 'text/plain',
+        size: 1000,
+      }),
+    /extensão e o tipo deste arquivo não combinam/,
   )
   assert.throws(
     () => validateResumeFile({ ...pdfFile, size: 0 }),
@@ -52,12 +94,19 @@ test('creates resume metadata with the attach date', () => {
     name: 'curriculo-larissa.pdf',
     size: 240_000,
     type: 'application/pdf',
+    format: 'pdf',
     attachedAt: '2026-12-16T14:00:00.000Z',
   })
   assert.equal(isValidResumeMeta(meta), true)
   assert.equal(isValidResumeMeta(null), false)
   assert.equal(isValidResumeMeta({ ...meta, size: -1 }), false)
   assert.equal(isValidResumeMeta({ ...meta, attachedAt: 'ontem' }), false)
+  assert.equal(isValidResumeMeta({ ...meta, format: 'docx' }), false)
+
+  // Metadados antigos, só de PDF e sem o campo format, continuam válidos.
+  const { format, ...legacyMeta } = meta
+  assert.equal(format, 'pdf')
+  assert.equal(isValidResumeMeta(legacyMeta), true)
 })
 
 test('formats file sizes in pt-BR', () => {
