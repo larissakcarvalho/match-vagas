@@ -4,15 +4,28 @@
 // este módulo. O build "legacy" é usado por compatibilidade com
 // navegadores mais antigos (o build moderno exige recursos JS recentes).
 
+import { createChunkLoadError } from './chunkReload.js'
+
 let pdfjsPromise = null
 
 async function loadPdfjs() {
   if (!pdfjsPromise) {
     pdfjsPromise = (async () => {
-      const [pdfjs, worker] = await Promise.all([
-        import('pdfjs-dist/legacy/build/pdf.mjs'),
-        import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'),
-      ])
+      let pdfjs
+      let worker
+      try {
+        ;[pdfjs, worker] = await Promise.all([
+          import('pdfjs-dist/legacy/build/pdf.mjs'),
+          import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'),
+        ])
+      } catch (error) {
+        // Chunk do pdf.js sumiu (deploy novo com a página antiga
+        // aberta) ou a rede falhou: limpa a promessa para uma próxima
+        // tentativa e sinaliza para quem chama recarregar a página,
+        // sem mostrar o erro cru do navegador.
+        pdfjsPromise = null
+        throw createChunkLoadError(error)
+      }
       pdfjs.GlobalWorkerOptions.workerSrc = worker.default
       return pdfjs
     })()

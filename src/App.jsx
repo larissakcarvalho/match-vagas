@@ -44,6 +44,15 @@ import {
 import { getSkillLabel, SKILLS } from './skills.js'
 import { suggestSearchTags } from './searchTags.js'
 import { decideAutoSearch } from './autoSearch.js'
+import {
+  CHUNK_RELOAD_FLAG,
+  clearSessionFlag,
+  decideChunkRecovery,
+  friendlyFileErrorMessage,
+  PENDING_RESUME_READ_FLAG,
+  readSessionFlag,
+  writeSessionFlag,
+} from './chunkReload.js'
 import { partitionRelatedJobs } from './relatedJobs.js'
 import {
   backupFileName,
@@ -482,6 +491,7 @@ function App() {
   const [resumeMessage, setResumeMessage] = useState('')
   const [resumeError, setResumeError] = useState('')
   const [isReadingResume, setIsReadingResume] = useState(false)
+  const [showResumeReloadButton, setShowResumeReloadButton] = useState(false)
   const [skillSuggestions, setSkillSuggestions] = useState(null)
   const [selectedSuggestions, setSelectedSuggestions] = useState([])
   const [resumeText, setResumeText] = useState('')
@@ -504,6 +514,7 @@ function App() {
   const searchPanelRef = useRef(null)
   const searchInputRef = useRef(null)
   const autoSearchStartedRef = useRef(false)
+  const resumeReadResumedRef = useRef(false)
   const [autoSearchNotice, setAutoSearchNotice] = useState('')
 
   useEffect(() => {
@@ -519,7 +530,19 @@ function App() {
 
     loadResumeFile()
       .then((stored) => {
-        if (!cancelled && stored) setResume(stored)
+        if (cancelled || !stored) return
+        setResume(stored)
+        // A página recarregou para pegar a versão nova do app no meio
+        // da leitura do currículo: retoma a leitura do arquivo já
+        // anexado para sugerir as habilidades sem ela reanexar nada.
+        if (
+          readSessionFlag(PENDING_RESUME_READ_FLAG) &&
+          !resumeReadResumedRef.current
+        ) {
+          resumeReadResumedRef.current = true
+          clearSessionFlag(PENDING_RESUME_READ_FLAG)
+          resumeStoredResumeRead(stored)
+        }
       })
       .catch(() => {
         // Sem acesso ao IndexedDB o app continua funcionando; o erro
@@ -529,6 +552,9 @@ function App() {
     return () => {
       cancelled = true
     }
+    // Só na primeira renderização; resumeStoredResumeRead usa o estado
+    // inicial e a retomada é protegida por resumeReadResumedRef.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Com perfil já salvo, a busca roda uma vez ao abrir o app, com a tag
@@ -717,6 +743,82 @@ function App() {
     setSelectedSuggestions(suggestions)
   }
 
+  // O leitor de PDF é um chunk sob demanda; se houve deploy com a
+  // página aberta, o chunk antigo some (404). Em vez do erro cru do
+  // navegador, recarregamos a página uma única vez para pegar a versão
+  // nova e retomamos a leitura do currículo já anexado. Se já
+  // recarregamos nesta sessão e falhou de novo, mostramos a mensagem
+  // amigável com botão de recarregar — sem loop de reload.
+  // Devolve true quando o erro era de chunk e foi tratado aqui.
+  function handleResumeChunkError(error) {
+    const decision = decideChunkRecovery({
+      error,
+      alreadyReloaded: readSessionFlag(CHUNK_RELOAD_FLAG),
+    })
+    if (decision === 'none') return false
+
+    if (
+      decision === 'reload-once' &&
+      writeSessionFlag(CHUNK_RELOAD_FLAG) &&
+      writeSessionFlag(PENDING_RESUME_READ_FLAG)
+    ) {
+      setResumeError('')
+      setShowResumeReloadButton(false)
+      setResumeMessage(
+        'O app foi atualizado enquanto esta página estava aberta. ' +
+          'Seu currículo foi anexado e está guardado neste navegador — ' +
+          'recarregando a página para terminar a leitura das habilidades...',
+      )
+      window.setTimeout(() => window.location.reload(), 1200)
+      return true
+    }
+
+    setResumeError(friendlyFileErrorMessage(error, ''))
+    setShowResumeReloadButton(true)
+    return true
+  }
+
+  function handleReloadForResumeRead() {
+    writeSessionFlag(PENDING_RESUME_READ_FLAG)
+    window.location.reload()
+  }
+
+  // Depois do reload de recuperação, lê o currículo guardado no
+  // IndexedDB e mostra as sugestões de habilidades.
+  async function resumeStoredResumeRead(stored) {
+    setIsReadingResume(true)
+    try {
+      const file = new File([stored.blob], stored.meta.name, {
+        type: stored.meta.type,
+      })
+      const text = await extractResumeText(file)
+      // Leitura concluída na versão nova: libera um futuro reload
+      // automático se houver outro deploy nesta sessão.
+      clearSessionFlag(CHUNK_RELOAD_FLAG)
+      if (!text) {
+        setResumeError(
+          'Currículo anexado, mas não consegui ler texto dele — pode ser um arquivo escaneado (só imagem) ou sem texto selecionável. Cole o texto do currículo abaixo para eu sugerir suas habilidades.',
+        )
+        return
+      }
+      setResumeMessage(
+        `Currículo "${stored.meta.name}" anexado. Ele fica guardado só neste navegador.`,
+      )
+      showSkillSuggestions(text)
+    } catch (error) {
+      if (!handleResumeChunkError(error)) {
+        setResumeError(
+          friendlyFileErrorMessage(
+            error,
+            'Currículo anexado, mas não consegui ler o texto dele agora. Cole o texto do currículo abaixo para eu sugerir suas habilidades.',
+          ),
+        )
+      }
+    } finally {
+      setIsReadingResume(false)
+    }
+  }
+
   async function handleResumeFileChange(event) {
     const file = event.target.files?.[0]
     event.target.value = ''
@@ -724,19 +826,23 @@ function App() {
 
     setResumeError('')
     setResumeMessage('')
+    setShowResumeReloadButton(false)
     setSkillSuggestions(null)
     setIsReadingResume(true)
 
+    let attached = false
     try {
       const meta = createResumeMeta(file)
       const storedFile = new Blob([file], { type: meta.type })
       await saveResumeFile(storedFile, meta)
+      attached = true
       setResume({ meta, blob: storedFile })
       setResumeMessage(
         `Currículo "${meta.name}" anexado. Ele fica guardado só neste navegador.`,
       )
 
       const text = await extractResumeText(file)
+      clearSessionFlag(CHUNK_RELOAD_FLAG)
       if (!text) {
         setResumeError(
           'Currículo anexado, mas não consegui ler texto dele — pode ser um arquivo escaneado (só imagem) ou sem texto selecionável. Cole o texto do currículo abaixo para eu sugerir suas habilidades.',
@@ -745,11 +851,16 @@ function App() {
       }
       showSkillSuggestions(text)
     } catch (error) {
-      setResumeError(
-        error instanceof Error
-          ? error.message
-          : 'Não foi possível anexar o currículo.',
-      )
+      if (!handleResumeChunkError(error)) {
+        setResumeError(
+          friendlyFileErrorMessage(
+            error,
+            attached
+              ? 'Currículo anexado, mas não consegui ler o texto dele agora. Cole o texto do currículo abaixo para eu sugerir suas habilidades.'
+              : 'Não foi possível anexar o currículo. Tente de novo ou cole o texto dele abaixo.',
+          ),
+        )
+      }
     } finally {
       setIsReadingResume(false)
     }
@@ -828,9 +939,10 @@ function App() {
       )
     } catch (error) {
       setLinkedinError(
-        error instanceof Error
-          ? error.message
-          : 'Não foi possível importar a exportação do LinkedIn.',
+        friendlyFileErrorMessage(
+          error,
+          'Não foi possível importar a exportação do LinkedIn. Confira se o arquivo é a exportação de dados do LinkedIn e tente de novo.',
+        ),
       )
     } finally {
       setIsReadingLinkedin(false)
@@ -960,9 +1072,10 @@ function App() {
       setPendingBackup(parseBackup(text))
     } catch (error) {
       setBackupError(
-        error instanceof Error
-          ? error.message
-          : 'Não foi possível ler este arquivo de backup.',
+        friendlyFileErrorMessage(
+          error,
+          'Não foi possível ler este arquivo de backup. Confira se ele é um backup do Match Vagas e tente de novo.',
+        ),
       )
     }
   }
@@ -1688,6 +1801,15 @@ function App() {
             <p className="form-error" role="alert">
               {resumeError}
             </p>
+          )}
+          {showResumeReloadButton && (
+            <button
+              className="secondary-button"
+              onClick={handleReloadForResumeRead}
+              type="button"
+            >
+              Recarregar página
+            </button>
           )}
           {resumeMessage && (
             <p aria-live="polite" className="profile-message" role="status">

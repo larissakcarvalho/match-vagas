@@ -1,4 +1,5 @@
 import { unzipSync } from 'fflate'
+import { createChunkLoadError } from './chunkReload.js'
 import { getResumeFormat, RESUME_FORMATS } from './resume.js'
 
 // Leitura local do texto do currículo para sugerir habilidades. PDF usa
@@ -285,10 +286,29 @@ export async function extractResumeText(file) {
     throw new Error('Formato de currículo não aceito para leitura.')
   }
 
-  const data = await file.arrayBuffer()
+  let data
+  try {
+    data = await file.arrayBuffer()
+  } catch (error) {
+    throw new Error(
+      'Não consegui abrir este arquivo neste navegador. Confira se ele ' +
+        'abre normalmente ou cole o texto do currículo abaixo.',
+      { cause: error },
+    )
+  }
+
   if (format === 'pdf') {
-    const { extractPdfText } = await import('./pdfText.js')
-    return extractPdfText(data)
+    let pdfText
+    try {
+      // Import dinâmico: o leitor de PDF é um chunk separado. Se a
+      // página é de uma versão anterior e houve deploy, esse arquivo
+      // pode não existir mais (404) — quem chama recarrega a página
+      // uma vez em vez de mostrar o erro cru do navegador.
+      pdfText = await import('./pdfText.js')
+    } catch (error) {
+      throw createChunkLoadError(error)
+    }
+    return pdfText.extractPdfText(data)
   }
 
   return extractTextFromResumeBytes(new Uint8Array(data), format)
