@@ -2143,3 +2143,543 @@ textarea:focus-visible {
     width: 100%;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Tema escuro premium — grafite + gradiente violeta                   */
+/* Alinhado à identidade do Instagram dev e da capa do LinkedIn:       */
+/* fundo grafite, brilho violeta, tipografia branca limpa.             */
+/* Contraste conferido para WCAG AA nos textos principais e            */
+/* secundários sobre as superfícies escuras.                           */
+/* ------------------------------------------------------------------ */
+
+.topbar {
+  border-bottom-color: var(--line);
+}
+
+.brand-mark {
+  background: linear-gradient(135deg, #6547b8, #8b5cf6);
+  box-shadow: 0 8px 22px #7c53d655;
+}
+
+.save-dot {
+  background: #4ade80;
+  box-shadow: 0 0 0 4px #4ade8026;
+}
+
+.save-warning {
+  color: #f5b98d;
+}
+
+.save-warning .save-dot {
+  background: #fb923c;
+  box-shadow: 0 0 0 4px #fb923c26;
+}
+
+/* Hero com painel em gradiente violeta sutil */
+.hero {
+  margin-top: 26px;
+  padding: 54px clamp(22px, 4vw, 46px) 50px;
+  border: 1px solid #3d3465;
+  border-radius: 24px;
+  background:
+    radial-gradient(560px 320px at 88% -10%, #8b5cf64d, transparent 65%),
+    radial-gradient(420px 280px at 0% 110%, #6547b83d, transparent 60%),
+    linear-gradient(140deg, #211a38 0%, #1a1628 55%, #16121f 100%);
+  box-shadow: 0 24px 60px #00000059;
+}
+
+.hero h1 span {
+  background: linear-gradient(92deg, #c4b0f5, #a78bfa 55%, #e879f9);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.eyebrow > span {
+  background: linear-gradient(90deg, #8b5cf6, #e879f9);
+}
+
+/* Botões */
+.primary-button {
+  background: linear-gradient(135deg, #6547b8, #7c53d6);
+  box-shadow: 0 8px 24px #7c53d64d;
+}
+
+.primary-button:hover {
+  background: linear-gradient(135deg, #7053c4, #8b5cf6);
+  box-shadow: 0 11px 28px #7c53d666;
+}
+
+.primary-button:disabled {
+  opacity: 0.65;
+  box-shadow: none;
+}
+
+.secondary-button {
+  border: 1px solid #453a6e;
+  color: #e9e2fb;
+  background: #2a2342;
+}
+
+.secondary-button:hover {
+  border-color: #5b4a8f;
+  background: #332a52;
+}
+
+.text-button {
+  color: var(--muted);
+}
+
+.text-button:hover {
+  background: #2a2342;
+  color: var(--ink);
+}
+
+/* Painéis e cartões */
+.job-search-panel,
+.job-results-section,
+.profile-section,
+.stat-card,
+.application-dialog {
+  border-color: var(--line);
+  background: var(--surface);
+  box-shadow: 0 18px 44px #00000047;
+}
+
+.job-search-panel {
+  background:
+    radial-gradient(420px 240px at 100% 0%, #8b5cf626, transparent 65%),
+    var(--surface-elevated);
+  border-color: #453a6e;
+}
+
+.job-result-card,
+.application-card {
+  border-color: var(--line);
+  background: var(--surface-elevated);
+  box-shadow: 0 6px 20px #00000033;
+}
+
+.job-result-card:hover,
+.application-card:hover {
+  border-color: #5b4a8f;
+  box-shadow: 0 12px 30px #00000052;
+}
+
+.search-empty-state {
+  border-color: #453a6e;
+  background: var(--surface-inset);
+}
+
+.empty-icon,
+.search-empty-state .empty-icon,
+.resume-file-icon,
+.company-mark {
+  border-color: #453a6e;
+  background: #2e2650;
+  color: #c4b0f5;
+}
+
+/* Campos */
+.online-search-field,
+.form-field,
+.match-control-field,
+.search-tags-label {
+  color: #d8d2ea;
+}
+
+.online-search-field input,
+.form-field input,
+.form-field select,
+.form-field textarea,
+.match-control-field select,
+.search-field {
+  border-color: #453a6e;
+  background: var(--surface-inset);
+  color: var(--ink);
+}
+
+.online-search-field input::placeholder,
+.form-field input::placeholder,
+.form-field textarea::placeholder,
+.search-field input::placeholder {
+  color: #a49dc0;
+}
+
+.online-search-field input:focus,
+.form-field input:focus,
+.form-field select:focus,
+.form-field textarea:focus,
+.search-field:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px #a78bfa40;
+}
+
+.match-control-field select:hover {
+  border-color: #6d5aa8;
+}
+
+.search-field > .icon {
+  color: #a49dc0;
+}
+
+.search-field kbd {
+  border-color: #453a6e;
+  background: #241e3a;
+  color: #c3bed6;
+}
+
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+summary:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+.resume-upload:focus-within,
+.related-jobs-toggle:focus-visible {
+  outline-color: #b79cff;
+}
+
+/* Chips, tags e selos */
+.results-count,
+.job-tag,
+.profile-skill {
+  background: #2e2650;
+  color: #d9ccfb;
+}
+
+.search-tag {
+  border-color: #453a6e;
+  background: #2a2342;
+}
+
+.search-tag:hover {
+  border-color: #6d5aa8;
+  background: #362c58;
+}
+
+.search-tag-button {
+  color: #e9e2fb;
+}
+
+.search-tag-remove {
+  color: #b3a8d9;
+}
+
+.search-tag-remove:hover {
+  color: #fff;
+}
+
+.search-tags-hint a,
+.application-description summary,
+.profile-linkedin-link a,
+.application-meta a,
+.source-status a,
+.job-source,
+.job-open-link {
+  color: #c4b0f5;
+}
+
+.job-open-link:hover,
+.job-source:hover,
+.match-clear-filter:hover {
+  color: #e9e2fb;
+}
+
+.profile-skill-remove:hover {
+  background: #453a6e;
+}
+
+.job-company {
+  color: #d8d2ea;
+}
+
+/* Fontes de vagas e avisos */
+.source-status {
+  border-color: var(--line);
+  background: var(--surface-inset);
+  color: var(--muted);
+}
+
+.source-error {
+  border-color: #6e3a3a;
+  background: #3d1f24;
+  color: #ffab9e;
+}
+
+.online-search-safety {
+  border-top-color: var(--line);
+  color: #f2c879;
+}
+
+.auto-search-notice {
+  border: 1px solid #453a6e;
+  background: #2e2650;
+  color: #e9e2fb;
+}
+
+.form-error {
+  color: #ffab9e;
+}
+
+.profile-message {
+  color: #7fd6a8;
+}
+
+.backup-warning {
+  color: #f2c879;
+}
+
+/* Estatísticas */
+.stat-violet .stat-icon {
+  color: #c4b0f5;
+  background: #2e2650;
+}
+
+.stat-blue .stat-icon {
+  color: #9cc4f5;
+  background: #1c2c47;
+}
+
+.stat-peach .stat-icon {
+  color: #f5b98d;
+  background: #3a2a1c;
+}
+
+.stat-green .stat-icon {
+  color: #7fd6a8;
+  background: #173527;
+}
+
+/* Filtros e ações */
+.filter-button {
+  color: var(--muted);
+}
+
+.filter-button:hover {
+  background: #2a2342;
+  color: var(--ink);
+}
+
+.filter-button.filter-active {
+  border-color: #5b4a8f;
+  background: #2e2650;
+  color: #e9e2fb;
+}
+
+.filter-count {
+  background: #453a6e;
+  color: #f0eafd;
+}
+
+.job-track-button,
+.show-more-button,
+.related-jobs-toggle {
+  border-color: #453a6e;
+  background: #2a2342;
+  color: #e9e2fb;
+}
+
+.job-track-button:hover,
+.show-more-button:hover,
+.related-jobs-toggle:hover {
+  border-color: #6d5aa8;
+  background: #362c58;
+}
+
+.icon-button {
+  color: #b3a8d9;
+}
+
+.icon-button:hover {
+  background: #2e2650;
+  color: #e9e2fb;
+}
+
+.icon-button.danger-action:hover {
+  background: #3d1f24;
+  color: #ffab9e;
+}
+
+.resume-remove:hover {
+  color: #ffab9e;
+}
+
+/* Status das candidaturas */
+.status-saved {
+  color: #d9ccfb;
+  background: #2e2650;
+}
+
+.status-applied {
+  color: #9cc4f5;
+  background: #1c2c47;
+}
+
+.status-interview {
+  color: #f5b98d;
+  background: #3a2a1c;
+}
+
+.status-offer {
+  color: #7fd6a8;
+  background: #173527;
+}
+
+.status-closed {
+  color: #c9c4da;
+  background: #2a2739;
+}
+
+.application-meta,
+.application-resume,
+.resume-status,
+.resume-description,
+.profile-linkedin-link,
+.form-resume-note,
+.resume-file-info span,
+.footer {
+  color: var(--muted);
+}
+
+.application-notes {
+  border-left-color: #5b4a8f;
+  background: var(--surface-inset);
+  color: #d8d2ea;
+}
+
+.application-description {
+  color: #d8d2ea;
+}
+
+.application-resume .icon,
+.form-resume-note .icon {
+  color: #c4b0f5;
+}
+
+/* Perfil, currículo, LinkedIn e backup */
+.backup-confirm,
+.resume-current,
+.resume-suggestions {
+  border-color: var(--line);
+  background: var(--surface-inset);
+}
+
+.backup-summary {
+  color: #d8d2ea;
+}
+
+.resume-suggestion {
+  border-color: #453a6e;
+  background: var(--surface-elevated);
+  color: #e9e2fb;
+}
+
+.resume-suggestion:has(input:checked) {
+  border-color: var(--accent);
+  background: #362c58;
+}
+
+.resume-suggestion input {
+  accent-color: #8b5cf6;
+}
+
+/* Compatibilidade */
+.match-summary {
+  border-left-color: #5b4a8f;
+  background: var(--surface-inset);
+}
+
+.match-summary:has(.match-high) {
+  border-left-color: #4ade80;
+  background: #14291e;
+}
+
+.match-summary:has(.match-medium) {
+  border-left-color: #f2c879;
+  background: #2e2412;
+}
+
+.match-summary:has(.match-low) {
+  border-left-color: #8a84a3;
+  background: #211e2e;
+}
+
+.match-high {
+  color: #7fd6a8;
+  background: #173527;
+}
+
+.match-medium {
+  color: #f2c879;
+  background: #3a2c14;
+}
+
+.match-low,
+.match-unknown {
+  color: #c9c4da;
+  background: #2a2739;
+}
+
+.match-details {
+  color: var(--muted);
+}
+
+.match-details strong {
+  color: #e9e2fb;
+}
+
+.match-controls {
+  border-color: var(--line);
+  background: var(--surface-inset);
+}
+
+.match-controls-summary {
+  color: var(--muted);
+}
+
+.match-controls-summary strong {
+  color: #7fd6a8;
+}
+
+.match-clear-filter {
+  color: #c4b0f5;
+}
+
+.match-clear-filter:hover {
+  background: #2e2650;
+}
+
+/* Também podem interessar */
+.related-jobs {
+  border-top-color: #453a6e;
+}
+
+.suggestion-reasons {
+  border: 1px solid #3d3465;
+  background: #241e3a;
+  color: #e9e2fb;
+}
+
+/* Diálogo */
+.application-dialog::backdrop {
+  background: #0a0814b8;
+}
+
+.dialog-actions {
+  border-top-color: var(--line);
+}
+
+@media (max-width: 760px) {
+  .hero {
+    margin-top: 18px;
+    padding: 38px 20px 34px;
+    border-radius: 20px;
+  }
+}
+
+@media (max-width: 480px) {
+  .hero {
+    padding: 32px 16px 28px;
+  }
+}
