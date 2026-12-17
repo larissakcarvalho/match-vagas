@@ -100,3 +100,22 @@ O Match Vagas foi pensado para ser usado por pessoas com diferentes deficiência
 - **Restaurar padrão** volta tudo ao original.
 
 Estrutura: link "Pular para o conteúdo", regiões da página identificadas (cabeçalho, navegação, conteúdo principal e rodapé), títulos em ordem, rótulos descritivos nos controles, foco sempre visível, alvos de toque confortáveis e anúncios de texto para leitor de tela quando a busca termina e quando ações são concluídas. A tabela de comparação de vagas usa cabeçalhos de linha e coluna. Tudo funciona por teclado, incluindo o atalho `/` para ir direto à busca e `Esc` para fechar painéis devolvendo o foco. Nenhuma informação é passada só por som — todo retorno é visual e textual. Ações destrutivas pedem confirmação antes.
+
+## Autora
+
+**Larissa Carvalho** — desenvolvedora full-stack (React, Node.js e APIs REST), de Jaguaruana/CE.
+
+## Contato
+
+- GitHub: [github.com/larissakcarvalho](https://github.com/larissakcarvalho)
+- LinkedIn: [linkedin.com/in/larissa-carvalho-b77b4a1a2](https://www.linkedin.com/in/larissa-carvalho-b77b4a1a2)
+- Instagram: [@dev.larissakcarvalho](https://www.instagram.com/dev.larissakcarvalho)
+- E-mail: [larissak.decarvalho@gmail.com](mailto:larissak.decarvalho@gmail.com)
+- Portfólio: [site-portfolio-pessoal](https://muse.ai/s/site-portfolio-pessoal-xmxe6xwxaxixg8emxo/tltco81BxSHwxtWLnH7hP29PLrcnF0A7_-RHNXl0rl8)
+- Site do projeto: [match-vagas-tau.vercel.app](https://match-vagas-tau.vercel.app)
+
+## Licença
+
+Este projeto está sob a licença MIT. Veja o arquivo [LICENSE](LICENSE) para mais detalhes.
+
+© 2026 Larissa Carvalho
