@@ -40,6 +40,11 @@ function openDatabase() {
   })
 }
 
+// Executa uma operação no IndexedDB e resolve só no fim da transação
+// (oncomplete), não no sucesso do pedido isolado: é a garantia de que a
+// escrita foi confirmada antes de a interface dizer "currículo anexado".
+// A conexão é fechada sempre, para não travar uma futura troca de versão do
+// banco.
 async function runTransaction(mode, operation) {
   const database = await openDatabase()
 
@@ -68,6 +73,9 @@ async function runTransaction(mode, operation) {
   }
 }
 
+// Guarda um único currículo (o atual) sob a chave fixa CURRENT_RESUME_KEY:
+// anexar outro substitui o anterior, que é o comportamento que a interface
+// promete.
 export async function saveResumeFile(file, meta) {
   if (!isValidResumeMeta(meta)) {
     throw new Error('Os dados do currículo são inválidos.')

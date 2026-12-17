@@ -24,6 +24,9 @@ export const MODALITY_LABELS = {
   unknown: 'Modalidade não informada',
 }
 
+// Classificação conservadora: só afirma remoto/híbrido/presencial com
+// evidência no texto da fonte; na dúvida, 'unknown' (e o filtro mantém a
+// vaga visível). Errar para "não informado" é melhor que esconder vaga.
 export function classifyJobModality(job) {
   const text = normalizeText(
     [job?.location, job?.jobType, ...(job?.tags ?? [])].join(' '),
@@ -44,6 +47,9 @@ export function classifyJobModality(job) {
   return 'unknown'
 }
 
+// Salário em texto livre ("R$ 5.000 - 7.000/mês", "$120k/year") vira número
+// mensal comparável. Formatos não reconhecidos devolvem null — nunca um
+// valor chutado que o filtro usaria para esconder a vaga.
 function parseSalaryText(text) {
   if (typeof text !== 'string' || !text.trim()) return null
   const numbers = [...text.matchAll(/(\d[\d.,]*)\s*(k)?/gi)]

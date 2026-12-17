@@ -1,3 +1,15 @@
+// Interface do Match Vagas (React, página única, 4 abas).
+//
+// Organização de propósito: este arquivo cuida só de tela e estado. Toda a
+// regra de negócio mora em módulos puros ao lado (jobSearch, match,
+// applications, profile, backup...), testáveis em Node sem navegador; aqui
+// a gente chama essas funções e mostra o resultado. Não há servidor de
+// dados nem conta: candidaturas/perfil/preferências ficam no localStorage e
+// o currículo no IndexedDB, tudo neste navegador. As únicas chamadas de
+// rede são a busca de vagas nas fontes públicas (jobSearch.js + api/).
+//
+// Abas: Buscar vagas · Meu perfil · Candidaturas · Acompanhamento
+// (tabs.js cuida do hash da URL e da navegação por teclado).
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   addApplicationNote,
@@ -102,6 +114,8 @@ import {
 } from './accessibility.js'
 import './App.css'
 
+// Filtros rápidos da lista de candidaturas (agrupam os status de
+// applications.js: "Enviadas" é só applied, "Encerradas" é closed etc.).
 const FILTERS = [
   { id: 'all', label: 'Todas' },
   { id: 'saved', label: 'Para me candidatar' },
@@ -123,6 +137,9 @@ const EMPTY_FORM = {
 
 const MAX_DESCRIPTION_LENGTH = 5000
 
+// Estado inicial das candidaturas: se o armazenamento estiver inacessível
+// ou corrompido, o app abre mesmo assim (lista vazia, sem persistir) e avisa
+// — nunca sobrescreve dado salvo que não conseguiu ler.
 function getInitialState() {
   try {
     return {
@@ -142,6 +159,8 @@ function getInitialState() {
   }
 }
 
+// Ícones decorativos em SVG inline (sem biblioteca): aria-hidden porque o
+// significado está sempre no texto/aria-label do botão que os contém.
 function Icon({ name }) {
   const shapes = {
     briefcase: (
@@ -216,6 +235,9 @@ function Icon({ name }) {
   )
 }
 
+// Data só-dia (AAAA-MM-DD) é interpretada em horário local para não voltar
+// um dia em fusos negativos; data de vaga (ISO completo da fonte) é exibida
+// em UTC para bater com o dia que a fonte anunciou.
 function formatDate(value) {
   if (!value) return ''
 
@@ -257,6 +279,9 @@ function StatCard({ icon, label, value, tone }) {
   )
 }
 
+// Selo de compatibilidade: símbolo + texto + nota, nunca só cor — quem não
+// distingue cores (ou usa leitor de tela) recebe a mesma informação. Sem
+// habilidades reconhecidas na vaga, diz "sem dados" em vez de inventar nota.
 function MatchBadge({ match }) {
   if (!match) return null
 
@@ -295,6 +320,9 @@ function MatchBadge({ match }) {
   )
 }
 
+// Controles de ordenação/filtro por compatibilidade, compartilhados entre
+// resultados da busca e candidaturas (idPrefix evita id duplicado no DOM).
+// O resumo usa aria-live para anunciar quantos itens o filtro escondeu.
 function MatchControls({
   idPrefix,
   sort,
@@ -359,6 +387,11 @@ function MatchControls({
   )
 }
 
+// Cartão de uma vaga da busca. Links externos abrem em nova aba com
+// rel="noopener noreferrer"; `alsoOn` são as outras fontes da mesma vaga
+// (duplicadas agrupadas); as tags são limitadas a 4 para o cartão não virar
+// uma parede de selos — a compatibilidade usa a descrição completa, não só
+// as tags exibidas.
 function JobResultCard({
   job,
   match,
@@ -465,6 +498,10 @@ function JobResultCard({
   )
 }
 
+// Cartão de uma candidatura acompanhada: status, compatibilidade, descrição
+// e linha do tempo recolhíveis (<details> nativo, acessível por teclado) e
+// ações rápidas. O texto da anotação é estado local do cartão para digitar
+// num cartão não re-renderizar a lista inteira a cada tecla.
 function ApplicationCard({
   application,
   match,
@@ -648,7 +685,13 @@ function ApplicationCard({
   )
 }
 
+// Componente principal: concentra o estado da tela e orquestra os módulos.
+// Os estados seguem a ordem das áreas: candidaturas, busca de vagas, perfil/
+// currículo/LinkedIn/backup, formulário, ferramentas (carta/entrevista/
+// comparação), meta semanal, acessibilidade e aba ativa.
 function App() {
+  // Lido uma única vez: reler o localStorage a cada renderização seria
+  // desperdício e poderia trocar a lista no meio de uma edição.
   const [initialState] = useState(getInitialState)
   const [applications, setApplications] = useState(initialState.applications)
   const [persistenceMessage, setPersistenceMessage] = useState(
@@ -711,6 +754,8 @@ function App() {
   const [form, setForm] = useState(EMPTY_FORM)
   const [formError, setFormError] = useState('')
   const dialogRef = useRef(null)
+  // Número da busca em andamento: se a pessoa disparar outra busca antes de
+  // a anterior voltar, a resposta antiga é ignorada (ver runOnlineSearch).
   const searchRequestRef = useRef(0)
   const searchPanelRef = useRef(null)
   const searchInputRef = useRef(null)
@@ -748,6 +793,8 @@ function App() {
   const tabRefs = useRef({})
   const [appNotice, setAppNotice] = useState(null)
 
+  // Troca de aba refletindo no hash (link direto e botão voltar funcionam);
+  // focusTab devolve o foco para a aba ao navegar pelas setas do teclado.
   function selectTab(tabId, { focusTab = false, push = true } = {}) {
     setActiveTab(tabId)
     if (push && typeof window !== 'undefined') {
@@ -782,6 +829,9 @@ function App() {
     selectTab(nextTabId(tabId, event.key), { focusTab: true })
   }
 
+  // Preferências de acessibilidade persistem a cada mudança; reduzir
+  // animações também vira classe no <html> para valer para a rolagem da
+  // página inteira, não só dentro do app.
   useEffect(() => {
     saveAccessibilityPreferences(accessibility)
     document.documentElement.classList.toggle(
@@ -882,6 +932,9 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // ---- Dados derivados (calculados a cada renderização, sem estado) ----
+  // Compatibilidade só é calculada com perfil preenchido; sem perfil, os
+  // mapas ficam vazios e nenhum selo/filtro de nota aparece.
   const hasProfile =
     profile.skills.length > 0 || profile.desiredRoles.length > 0
   const applicationMatches = useMemo(() => {
@@ -990,6 +1043,9 @@ function App() {
     (application) => application.id === editingId,
   )
 
+  // Único caminho de alteração das candidaturas: atualiza a tela e persiste
+  // junto, para estado e localStorage nunca divergirem. Se salvar falhar
+  // (cota/modo privado), avisa e para de tentar persistir nesta sessão.
   function updateApplications(nextApplications) {
     setApplications(nextApplications)
 
@@ -1008,6 +1064,8 @@ function App() {
     }
   }
 
+  // Salva o perfil normalizado e sincroniza os campos de texto com o que foi
+  // realmente gravado (ids canônicos viram rótulos, duplicados somem).
   function applyProfile(nextProfile) {
     try {
       const saved = saveProfile(nextProfile)
@@ -1168,6 +1226,10 @@ function App() {
     }
   }
 
+  // Anexar currículo: primeiro guarda o arquivo no IndexedDB, depois lê o
+  // texto para sugerir habilidades. Se a leitura falhar, o anexo continua
+  // válido — sugerir habilidade é bônus, não condição para anexar. As
+  // sugestões nunca entram no perfil sem a pessoa confirmar.
   async function handleResumeFileChange(event) {
     const file = event.target.files?.[0]
     event.target.value = ''
@@ -1248,6 +1310,8 @@ function App() {
     if (saved) triggerAutoSearch('resume-confirmed', saved)
   }
 
+  // Importação do LinkedIn segue a mesma regra do currículo: lê localmente,
+  // mostra sugestões e só grava no perfil o que a pessoa confirmar.
   async function handleLinkedinFileChange(event) {
     const files = [...(event.target.files ?? [])]
     event.target.value = ''
@@ -1364,6 +1428,9 @@ function App() {
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
   }
 
+  // Backup é um arquivo JSON baixado pela própria pessoa (com o currículo
+  // em base64 quando anexado). Importar exige confirmação explícita porque
+  // substitui os dados atuais — ver handleConfirmBackupImport.
   async function handleExportBackup() {
     setBackupError('')
     setBackupMessage('')
@@ -1559,6 +1626,10 @@ function App() {
     }
   }
 
+  // Executa a busca nas 11 fontes. O requestId descarta resposta de busca
+  // anterior que volte depois de uma mais nova (corrida clássica de rede).
+  // Ao voltar, marca vagas nunca vistas com o selo "Nova" e guarda o
+  // histórico de vistas para a próxima visita.
   async function runOnlineSearch(query, location) {
     const requestId = searchRequestRef.current + 1
     searchRequestRef.current = requestId
@@ -1615,6 +1686,8 @@ function App() {
     runOnlineSearch(tag, onlineLocation)
   }
 
+  // "Acompanhar" uma vaga abre o formulário já preenchido com os dados dela;
+  // nada é salvo até a pessoa confirmar no formulário.
   function openTrackJob(job) {
     setEditingId(null)
     setForm({
@@ -1661,6 +1734,8 @@ function App() {
     )
   }
 
+  // Comparação lado a lado limitada a poucas vagas: comparar muitas de uma
+  // vez não ajuda a decidir e estoura a largura da tela.
   function handleToggleCompare(job) {
     setCompareMessage('')
     setCompareIds((current) => {
@@ -1746,6 +1821,9 @@ function App() {
     if (event.target === dialogRef.current) closeForm()
   }
 
+  // Classes das preferências de acessibilidade aplicadas na raiz do app;
+  // os estilos correspondentes (.a11y-*) ficam no fim do App.css. O tamanho
+  // da fonte usa zoom para escalar a interface inteira, não só o texto.
   const accessibilityClasses = [
     accessibility.highContrast ? 'a11y-high-contrast' : '',
     accessibility.reduceMotion ? 'a11y-reduce-motion' : '',

@@ -1,5 +1,16 @@
 import { extractSkills, getSkillLabel, normalizeText } from './skills.js'
 
+// Compatibilidade entre o perfil e uma vaga: o coração do Match Vagas.
+//
+// A nota é deliberadamente simples e explicável — proporção das habilidades
+// pedidas que a pessoa já tem — porque quem usa precisa entender o porquê
+// da nota (a interface lista o que ela tem e o que falta), e não confiar
+// numa caixa-preta. As faixas (70% alta, 40% média) são as mesmas usadas
+// por ranking.js e relatedJobs.js; mudar aqui pede revisar os três.
+
+// Bônus pequeno quando o cargo combina com um cargo desejado: desempata a
+// favor do que a pessoa quer, sem mascarar falta de habilidade (10 pontos
+// não transformam vaga incompatível em "alta compatibilidade" sozinhos).
 const ROLE_BONUS = 10
 
 export const MATCH_LEVELS = {
@@ -16,6 +27,9 @@ function getLevel(score) {
   return 'low'
 }
 
+// Cargo desejado aparece no título da vaga? Comparação sem acento/caixa,
+// como substring, porque títulos variam ("Desenvolvedora React Júnior"
+// contém o cargo desejado "React").
 function titleMatchesDesiredRole(title, desiredRoles) {
   const normalizedTitle = normalizeText(title)
   if (!normalizedTitle.trim()) return false
@@ -26,6 +40,9 @@ function titleMatchesDesiredRole(title, desiredRoles) {
   })
 }
 
+/** O retorno traz rótulos para exibição (have/missing/required) e os ids
+ * correspondentes (haveIds/missingIds/requiredIds): plano de estudos e
+ * vagas relacionadas trabalham com ids estáveis, a tela com os rótulos. */
 // Compara o perfil com uma vaga (título + descrição). A pontuação é a
 // proporção das habilidades pedidas que a pessoa já tem, com um bônus
 // pequeno quando o cargo da vaga combina com um cargo desejado.

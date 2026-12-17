@@ -1,3 +1,11 @@
+// Modelo e persistência das candidaturas acompanhadas pela pessoa.
+//
+// As funções daqui são puras: recebem a candidatura, devolvem uma nova (sem
+// mutar a original), o que mantém o estado do React previsível. A
+// persistência é só localStorage — nenhum dado sai do navegador — e todo
+// registro carregado/importado passa pela mesma validação
+// (isValidApplication), com campos novos sempre opcionais para dados
+// salvos por versões antigas continuarem válidos.
 import {
   isValidResumeReference,
   normalizeResumeReference,
@@ -144,6 +152,9 @@ export function isValidApplication(application) {
   )
 }
 
+// Cria ou edita uma candidatura validando a entrada com mensagens em pt-BR
+// prontas para a tela. É a única porta de entrada de registro novo, então a
+// validação mora aqui e não espalhada pela interface.
 export function createApplication(
   fields,
   {
@@ -238,6 +249,9 @@ export function getDashboardStats(applications) {
   )
 }
 
+// Diferente do perfil, candidatura salva em formato não reconhecido lança
+// erro: são os dados principais da pessoa, e o app avisa em vez de fingir
+// que ela não tem nenhuma e sobrescrever o que estava salvo.
 export function loadApplications(storage = globalThis.localStorage) {
   try {
     const serialized = storage.getItem(STORAGE_KEY)

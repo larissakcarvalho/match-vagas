@@ -1,6 +1,22 @@
+// Busca de vagas nas 11 fontes do Match Vagas e normalização dos resultados.
+//
+// Cada fonte tem um formato próprio (JSON com nomes diferentes, RSS/XML,
+// comentários do Hacker News...). Este módulo esconde essa bagunça atrás de
+// um modelo único de vaga (ver normalizeJob): um adaptador `parse*` por
+// fonte traduz a resposta dela para esse modelo, e o restante do app
+// (filtros, compatibilidade, cartões) nunca precisa saber de onde a vaga
+// veio. Fontes com CORS liberado são chamadas direto do navegador; as sem
+// CORS ou com chave secreta passam pelas funções serverless em api/
+// (Adzuna, Himalayas, Working Nomads e Jobspresso).
+//
+// Princípio importante: falha de uma fonte não derruba a busca. searchJobs
+// devolve as vagas das fontes que responderam e o status de cada fonte,
+// para a interface avisar quais falharam sem esconder o que deu certo.
 const CACHE_DURATION = 30 * 60 * 1000
 const REQUEST_TIMEOUT = 15000
 const providerCache = new Map()
+// Domínio oficial de cada fonte, usado por safeHttpsUrl para só aceitar
+// link de vaga que realmente pertence à fonte que o anunciou.
 const SOURCE_HOSTS = {
   arbeitnow: 'arbeitnow.com',
   remoteok: 'remoteok.com',
@@ -15,6 +31,12 @@ const SOURCE_HOSTS = {
   jobspresso: 'jobspresso.co',
 }
 
+// Valida o link da vaga antes de ele virar clicável na interface: precisa
+// ser HTTPS e estar no domínio da própria fonte (ou subdomínio dela). Um
+// feed comprometido ou um anúncio malicioso não consegue plantar um link
+// para outro site no cartão da vaga. A Adzuna ainda devolve alguns links
+// em http://; nesses casos promovemos para https:// em vez de descartar a
+// vaga. Devolver '' faz normalizeJob descartar o item inteiro.
 function safeHttpsUrl(value, sourceId) {
   try {
     const url = new URL(value)
@@ -33,12 +55,17 @@ function safeHttpsUrl(value, sourceId) {
   }
 }
 
+// As fontes são inconsistentes: o mesmo campo (tags, tipos) vem ora como
+// texto único, ora como lista. Aqui vira sempre lista de textos não vazios.
 function stringList(value) {
   if (typeof value === 'string') return value.trim() ? [value] : []
   if (!Array.isArray(value)) return []
   return value.filter((item) => typeof item === 'string' && item.trim())
 }
 
+// Datas chegam em segundos desde a época, em milissegundos (texto de 13
+// dígitos) ou em ISO. Normaliza tudo para ISO; data ilegível vira '' (a
+// interface mostra "Data não informada" em vez de uma data inventada).
 function normalizeDate(value) {
   if (typeof value === 'number' && Number.isFinite(value)) {
     const date = new Date(value * 1000)
@@ -57,6 +84,18 @@ function normalizeDate(value) {
   return Number.isNaN(date.getTime()) ? '' : date.toISOString()
 }
 
+/**
+ * Modelo único de vaga do app. Todo adaptador passa por aqui.
+ *
+ * Título, empresa e link seguro são obrigatórios: sem eles o item é
+ * descartado (retorna null), porque um cartão sem saber o cargo, quem
+ * contrata ou para onde o clique leva não ajuda ninguém. `searchText` é a
+ * descrição em texto puro (HTML removido): serve só para busca textual e
+ * cálculo de compatibilidade, nunca é exibida — assim nenhum HTML vindo
+ * da fonte é renderizado na página. Salário ausente ou inválido vira null
+ * ("não informado"), nunca zero, para o filtro de salário não tratar vaga
+ * sem salário como vaga que paga nada.
+ */
 function normalizeJob({
   id,
   title,
@@ -102,6 +141,16 @@ function normalizeJob({
   }
 }
 
+// ---------------------------------------------------------------------------
+// Adaptadores por fonte: um `parse*` para cada uma das 11 fontes.
+//
+// Contrato comum: se a resposta não tem o formato esperado, o adaptador
+// lança Error — searchJobs marca aquela fonte como erro e segue com as
+// outras, em vez de fingir que ela simplesmente não tinha vagas. Já um
+// item individual inválido dentro de uma resposta válida é só descartado
+// (normalizeJob devolve null e o .filter(Boolean) remove). Fontes que
+// informam data de expiração têm as vagas vencidas descartadas aqui.
+// ---------------------------------------------------------------------------
 export function parseArbeitnowJobs(payload) {
   if (!Array.isArray(payload?.data)) {
     throw new Error('A resposta do Arbeitnow está em formato inesperado.')
@@ -130,6 +179,8 @@ export function parseArbeitnowJobs(payload) {
     .filter(Boolean)
 }
 
+// O Remote OK mistura um item de aviso legal na lista; itens sem `position`
+// não são vagas e ficam de fora.
 export function parseRemoteOkJobs(payload) {
   if (!Array.isArray(payload)) {
     throw new Error('A resposta do Remote OK está em formato inesperado.')
@@ -217,6 +268,9 @@ export function parseRemoteJobsOrgJobs(payload) {
     .filter(Boolean)
 }
 
+// Feed RSS: o título vem como "Empresa: Cargo" e a empresa é o trecho antes
+// dos dois-pontos. `Parser` é injetável porque o Node dos testes não tem
+// DOMParser.
 export function parseWeWorkRemotelyFeed(xml, Parser = globalThis.DOMParser) {
   if (typeof xml !== 'string' || typeof Parser !== 'function') {
     throw new Error('Não foi possível interpretar o feed da We Work Remotely.')
@@ -257,6 +311,10 @@ export function parseWeWorkRemotelyFeed(xml, Parser = globalThis.DOMParser) {
     .filter((job) => !job.expiresAt || Date.parse(job.expiresAt) > Date.now())
 }
 
+// A Adzuna Brasil é a fonte com vagas locais (presenciais/híbridas também),
+// então ela não marca tudo como remoto: a modalidade é inferida do texto e
+// refinada depois por classifyJobModality (jobFilters.js). Empresa ausente
+// vira "Empresa não informada" porque normalizeJob exige empresa.
 export function parseAdzunaJobs(payload) {
   if (!Array.isArray(payload?.results)) {
     throw new Error('A resposta da Adzuna está em formato inesperado.')
@@ -385,6 +443,9 @@ export function parseWorkingNomadsJobs(payload) {
     .filter(Boolean)
 }
 
+// Decodifica as entidades HTML mais comuns dos textos do Hacker News e da
+// Jobspresso. O &amp; é decodificado por último de propósito: se fosse o
+// primeiro, um "&amp;lt;" do texto original viraria "<" em duas passadas.
 function decodeEntities(text) {
   return String(text || '')
     .replace(/&#x([0-9a-f]+);/gi, (_, hex) =>
@@ -442,6 +503,10 @@ export function parseHackerNewsJobs(payload) {
     .filter(Boolean)
 }
 
+// O Hacker News não tem feed de vagas pronto: primeiro descobrimos a thread
+// mensal "Who is hiring" mais recente e depois lemos os comentários dela
+// (no máximo 2 páginas de 200, para a busca não ficar lenta nem abusar da
+// API pública do Algolia).
 async function fetchHackerNewsJobs(fetcher, signal) {
   const storiesResponse = await fetcher(
     'https://hn.algolia.com/api/v1/search_by_date?tags=story,author_whoishiring&hitsPerPage=5',
@@ -472,6 +537,9 @@ async function fetchHackerNewsJobs(fetcher, signal) {
   return parseHackerNewsJobs({ hits })
 }
 
+// Feed RSS do WordPress: empresa e local vêm juntos no campo com namespace
+// dc:creator ("Empresa<br>⚲ Local"), por isso a busca tenta a tag comum e
+// depois a versão com namespace.
 export function parseJobspressoFeed(xml, Parser = globalThis.DOMParser) {
   if (typeof xml !== 'string' || typeof Parser !== 'function') {
     throw new Error('Não foi possível interpretar o feed da Jobspresso.')
@@ -515,6 +583,13 @@ export function parseJobspressoFeed(xml, Parser = globalThis.DOMParser) {
     .filter(Boolean)
 }
 
+// Registro das fontes consultadas em cada busca. Três jeitos de carregar:
+// `api` (URL fixa do feed), `buildUrl(query, location)` (a fonte já filtra
+// pela consulta no servidor) e `fetchJobs` (fluxo próprio, caso do Hacker
+// News). `cacheKey` só existe nas fontes cuja resposta depende da consulta;
+// nas demais o feed inteiro é baixado uma vez, guardado em cache e filtrado
+// localmente a cada busca. Para adicionar uma fonte nova: escrever o
+// adaptador parse*, registrar aqui e incluir o domínio em SOURCE_HOSTS.
 const SOURCES = [
   {
     id: 'arbeitnow',
@@ -613,6 +688,10 @@ function normalizeText(value) {
     .toLowerCase()
 }
 
+// Relevância textual simples: termo no título vale mais que nas tags/tipo,
+// que vale mais que na descrição. O else-if evita contar o mesmo termo duas
+// vezes — um título certeiro não perde para uma descrição que repete a
+// palavra-chave muitas vezes.
 function getRelevance(job, queryTerms) {
   const title = normalizeText(job.title)
   const details = normalizeText(
@@ -630,6 +709,12 @@ function getRelevance(job, queryTerms) {
   return score
 }
 
+// Filtro local aplicado sobre o que as fontes devolveram: todos os termos da
+// consulta precisam aparecer (E, não OU), sem diferenciar acento/caixa, e o
+// local é conferido à parte. Vagas remotas ganham os sinônimos
+// "remote/remoto/worldwide" no texto pesquisável, para buscar "remoto"
+// encontrar vaga anunciada como "Remote" e vice-versa. Ordena por
+// relevância e, no empate, pela vaga mais recente.
 export function filterJobs(jobs, query, location = '') {
   const queryTerms = normalizeText(query).trim().split(/\s+/).filter(Boolean)
   const locationTerms = normalizeText(location)
@@ -672,6 +757,12 @@ export function filterJobs(jobs, query, location = '') {
     )
 }
 
+// Carrega uma fonte com cache em memória de 30 minutos: repetir a busca (ou
+// abrir o app de novo na mesma sessão) não refaz 11 requisições nem gasta a
+// cota das fontes. Só sucesso entra no cache — fonte que falhou é tentada de
+// novo na próxima busca. O timeout de 15s impede uma fonte travada de
+// segurar o resultado das outras. Quando o erro vem das nossas funções
+// serverless, a mensagem em pt-BR delas é repassada para a interface.
 async function loadProvider(source, fetcher, query, location) {
   const cacheKey = source.cacheKey?.(query, location) || source.id
   const cached = providerCache.get(cacheKey)
@@ -715,6 +806,15 @@ async function loadProvider(source, fetcher, query, location) {
   }
 }
 
+/**
+ * Busca em todas as fontes em paralelo e devolve { jobs, sources }.
+ *
+ * Falha parcial é o comportamento esperado: cada fonte entra em `sources`
+ * com status 'loaded' (e quantas vagas casaram) ou 'error' (com a mensagem),
+ * e `jobs` traz o que deu certo, deduplicado pelo link da vaga e já
+ * filtrado/ordenado por filterJobs. `fetcher` é injetável para os testes
+ * rodarem sem rede.
+ */
 export async function searchJobs(query, location = '', fetcher = globalThis.fetch) {
   const normalizedQuery = String(query || '').trim()
   const normalizedLocation = String(location || '').trim()
