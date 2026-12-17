@@ -2,6 +2,13 @@
   "name": "match-vagas",
   "private": true,
   "version": "0.0.0",
+  "author": "Larissa Carvalho <larissak.decarvalho@gmail.com> (https://github.com/larissakcarvalho)",
+  "license": "MIT",
+  "homepage": "https://match-vagas-tau.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/larissakcarvalho/match-vagas.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",

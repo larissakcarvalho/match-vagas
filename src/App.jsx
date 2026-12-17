@@ -3657,10 +3657,43 @@ function App() {
 
       <footer className="app-footer">
         <img alt="" className="footer-logo" src="/logo.svg" />
-        <p>
-          Match Vagas — suas vagas, seu currículo e suas candidaturas ficam
-          só neste navegador.
-        </p>
+        <div className="app-footer-copy">
+          <p>
+            Match Vagas — suas vagas, seu currículo e suas candidaturas ficam
+            só neste navegador.
+          </p>
+          <p>© 2026 Larissa Carvalho · Jaguaruana/CE</p>
+        </div>
+        <nav aria-label="Links da autora" className="footer-links">
+          <a
+            href="https://github.com/larissakcarvalho"
+            rel="noreferrer"
+            target="_blank"
+          >
+            GitHub
+          </a>
+          <a
+            href="https://www.linkedin.com/in/larissa-carvalho-b77b4a1a2"
+            rel="noreferrer"
+            target="_blank"
+          >
+            LinkedIn
+          </a>
+          <a
+            href="https://www.instagram.com/dev.larissakcarvalho"
+            rel="noreferrer"
+            target="_blank"
+          >
+            Instagram
+          </a>
+          <a
+            href="https://muse.ai/s/site-portfolio-pessoal-xmxe6xwxaxixg8emxo/tltco81BxSHwxtWLnH7hP29PLrcnF0A7_-RHNXl0rl8"
+            rel="noreferrer"
+            target="_blank"
+          >
+            Portfólio
+          </a>
+        </nav>
       </footer>
     </div>
   )
