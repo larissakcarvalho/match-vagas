@@ -1,3 +1,10 @@
+// Configuração do Vite (dev server e build).
+//
+// O plugin localAdzunaApi existe para o desenvolvimento se comportar como a
+// produção: na Vercel, /api/adzuna e /api/sources são as funções serverless
+// da pasta api/; localmente, este middleware chama os mesmos handlers, com
+// as variáveis do .env. Assim o código do navegador usa sempre os mesmos
+// caminhos /api/... e a chave da Adzuna nunca entra no bundle.
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
 import { handleAdzunaRequest } from './api/adzuna.js'
@@ -29,6 +36,9 @@ function localAdzunaApi(env) {
   }
 }
 
+// loadEnv com prefixo vazio lê também variáveis sem VITE_ (como
+// ADZUNA_APP_ID) — elas ficam só no processo do dev server, nunca são
+// expostas ao código do navegador.
 export default defineConfig(({ mode }) => ({
   plugins: [
     react(),

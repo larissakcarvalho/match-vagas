@@ -6,8 +6,14 @@ import { getResumeFormat, RESUME_FORMATS } from './resume.js'
 // pdf.js (import dinâmico em pdfText.js); DOCX/ODT são ZIPs com XML;
 // RTF e TXT são texto com marcação ou puro. Nada sai do navegador.
 
+// Teto para o XML descompactado de DOCX/ODT: um currículo legítimo tem
+// poucos KB de XML; o limite barra arquivo adulterado feito para travar a
+// aba ao descompactar (zip bomb).
 const MAX_UNCOMPRESSED_XML_BYTES = 20 * 1024 * 1024
 
+// Detecta a codificação pelo BOM (UTF-16) e tenta UTF-8 estrito antes de
+// cair para Windows-1252: currículo antigo em português sem acento quebrado
+// vale mais que um erro de leitura.
 export function decodeTextBytes(bytes) {
   const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
 

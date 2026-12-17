@@ -18,6 +18,11 @@ export function defaultAccessibilityPreferences(systemReducedMotion = false) {
   }
 }
 
+// Valida o que veio do armazenamento antes de usar: dado antigo, editado à
+// mão ou corrompido nunca quebra a interface nem liga uma preferência sem
+// querer (só `true` explícito ativa cada opção, e a escala de fonte precisa
+// ser um dos degraus conhecidos). `reduceMotion` é a exceção: sem valor
+// salvo, respeita a preferência do sistema operacional.
 export function parseAccessibilityPreferences(value, systemReducedMotion = false) {
   const defaults = defaultAccessibilityPreferences(systemReducedMotion)
   if (!value || typeof value !== 'object') return defaults
@@ -37,6 +42,8 @@ export function parseAccessibilityPreferences(value, systemReducedMotion = false
   }
 }
 
+// Carregar/salvar nunca lançam erro: sem acesso ao localStorage (modo
+// privado, cota cheia), as preferências valem só para a sessão.
 export function loadAccessibilityPreferences(
   storage = globalThis.localStorage,
   systemReducedMotion = false,

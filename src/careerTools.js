@@ -141,8 +141,13 @@ export function buildInterviewPrep({ profile, job, match, projects = [] } = {}) 
 // última visita, quando a fonte informa a data — ganha o selo "Nova".
 
 export const SEEN_JOBS_STORAGE_KEY = 'trilha-de-vagas.seen-jobs.v1'
+// Teto do histórico de vagas vistas: sem ele, o localStorage cresceria para
+// sempre. Ao passar do limite, as mais antigas saem (slice final em
+// markNewJobs) — vaga vista há muito tempo voltar como "nova" é aceitável.
 const MAX_SEEN_JOBS = 3000
 
+// Identidade estável da vaga entre buscas: o link na fonte. É o que permite
+// reconhecer "esta vaga eu já vi" mesmo que título/tags mudem um pouco.
 export function jobIdentity(job) {
   return job?.sourceUrl || job?.id || ''
 }
@@ -230,6 +235,9 @@ export function markNewJobs(jobs, state, now = new Date()) {
 
 // --- Exportação em CSV --------------------------------------------------
 
+// Escapa a célula no padrão CSV (RFC 4180): aspas só quando há vírgula,
+// aspas ou quebra de linha, e aspas internas duplicadas. Sem isso, uma
+// anotação com vírgula quebraria as colunas da planilha.
 function csvCell(value) {
   const text = String(value ?? '')
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text

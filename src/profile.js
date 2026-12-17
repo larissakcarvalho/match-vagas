@@ -1,3 +1,9 @@
+// Perfil de habilidades/cargos desejados usado no cálculo de
+// compatibilidade. Guardado só no localStorage deste navegador; este
+// módulo concentra a normalização (deduplicar, limitar tamanhos, converter
+// habilidade conhecida para o id canônico) para o resto do app sempre
+// receber um perfil no mesmo formato, venha ele da digitação, do currículo
+// ou da importação do LinkedIn.
 import { normalizeLinkedInUrl } from './linkedin.js'
 import { getSkillLabel, normalizeSkillName, normalizeText } from './skills.js'
 
@@ -62,6 +68,8 @@ function normalizeDesiredRoles(desiredRoles) {
   return normalized
 }
 
+// Monta um perfil válido a partir de qualquer entrada: é por aqui que toda
+// confirmação de sugestões (currículo/LinkedIn) e edição manual passa.
 export function createProfile({
   skills = [],
   desiredRoles = [],

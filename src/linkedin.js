@@ -6,6 +6,10 @@ import { decodeTextBytes } from './resumeText.js'
 // próprios dados (ZIP ou CSVs Skills/Positions). Sem scraping, sem login
 // automatizado e sem enviar nada para servidor — a leitura é local.
 
+// Limites de tamanho/quantidade da importação: protegem a aba de travar com
+// um ZIP gigante ou adulterado (zip bomb) e mantêm as sugestões num tamanho
+// revisável pela pessoa. Ultrapassar qualquer limite rejeita a importação
+// com mensagem clara, em vez de processar pela metade.
 export const MAX_LINKEDIN_IMPORT_BYTES = 25 * 1024 * 1024 // 25 MB
 const MAX_LINKEDIN_CSV_BYTES = 5 * 1024 * 1024
 const MAX_LINKEDIN_CSV_FILES = 30
@@ -153,6 +157,10 @@ const TITLE_HEADERS = ['title', 'titulo', 'cargo', 'position', 'funcao']
 const COMPANY_HEADERS = ['company name', 'company', 'empresa', 'nome da empresa']
 const DESCRIPTION_HEADERS = ['description', 'descricao', 'resumo']
 
+// Reconhece qual CSV da exportação é qual pelo nome do arquivo e pelos
+// cabeçalhos (em inglês ou português, conforme o idioma da conta), porque a
+// exportação do LinkedIn traz dezenas de arquivos e só Skills/Positions
+// interessam aqui.
 function classifyCsv(name, rows) {
   const basename = String(name || '')
     .replaceAll('\\', '/')
@@ -248,6 +256,8 @@ export function parseLinkedInCsvFiles(files) {
   }
 }
 
+// Descompacta só os CSVs relevantes, conferindo tamanho declarado de cada
+// arquivo antes de extrair — o restante do ZIP nem é lido.
 export function extractLinkedInZip(bytes) {
   const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
   let csvCount = 0

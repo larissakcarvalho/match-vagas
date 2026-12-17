@@ -1,3 +1,8 @@
+// ATENÇÃO ao editar: o `id` de cada habilidade é gravado no perfil salvo no
+// navegador (localStorage) e usado nas comparações — renomear um id órfã as
+// habilidades já salvas. Rótulo e apelidos podem mudar livremente. A
+// `category` agrupa por área e é o que relatedJobs.js usa para sugerir vaga
+// de habilidade vizinha (ex.: perfil React, vaga Vue, ambas Frontend).
 // Dicionário de habilidades reconhecidas nas vagas e no perfil.
 // Cada habilidade tem um id estável, um rótulo para exibição e apelidos
 // (formas alternativas de escrever a mesma habilidade).
@@ -286,6 +291,9 @@ export const SKILLS = [
   },
 ]
 
+// Normalização para comparação: sem acentos e em minúsculas, para
+// "Currículo", "curriculo" e "CURRÍCULO" casarem. É a base de quase toda
+// busca/comparação textual do app.
 export function normalizeText(value) {
   return String(value || '')
     .normalize('NFD')
@@ -308,6 +316,9 @@ function aliasPattern(alias) {
   )
 }
 
+// Expressões de busca pré-compiladas uma única vez na carga do módulo:
+// extractSkills roda para cada vaga de cada busca, então compilar a regex
+// na hora sairia caro.
 const skillMatchers = SKILLS.map((skill) => ({
   id: skill.id,
   patterns: [skill.label, skill.id.replaceAll('-', ' '), ...skill.aliases].map(
@@ -317,6 +328,8 @@ const skillMatchers = SKILLS.map((skill) => ({
 
 const skillById = new Map(SKILLS.map((skill) => [skill.id, skill]))
 
+// Rótulo de exibição; habilidade digitada livremente pela pessoa (fora do
+// dicionário) é exibida como foi digitada.
 export function getSkillLabel(skillId) {
   return skillById.get(skillId)?.label ?? skillId
 }

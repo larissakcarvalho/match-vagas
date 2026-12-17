@@ -82,6 +82,9 @@ export function serializeBackup(backup) {
   return JSON.stringify(backup, null, 2)
 }
 
+// Valida o currículo dentro do backup separadamente: metadados inválidos ou
+// base64 que não bate com o tamanho registrado descartam só o anexo, sem
+// invalidar candidaturas e perfil do mesmo arquivo.
 function parseResumeBackup(resume) {
   if (resume === null || resume === undefined) {
     return { resume: null, resumeDiscarded: false }

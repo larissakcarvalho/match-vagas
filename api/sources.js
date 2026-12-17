@@ -3,6 +3,13 @@
 // sem chave e sem receber dados da pessoa usuária.
 const REQUEST_TIMEOUT = 12000
 
+// Lista fixa (allowlist) das fontes que este proxy aceita repassar. É o que
+// impede o endpoint de virar um proxy aberto/SSRF: a pessoa usuária só
+// escolhe a chave (?source=himalayas), nunca a URL de destino. `isValid`
+// confere o formato mínimo esperado de cada fonte antes de repassar, para
+// uma resposta quebrada da fonte virar erro 502 aqui — e não lixo que a
+// interface tentaria interpretar como vaga. `responseType: 'text'` marca o
+// feed RSS (XML), que não é JSON.
 const UPSTREAM_SOURCES = {
   himalayas: {
     name: 'Himalayas',
@@ -30,6 +37,15 @@ function respond(response, status, payload) {
   response.end(JSON.stringify(payload))
 }
 
+/**
+ * Trata GET /api/sources?source=<chave da allowlist>.
+ *
+ * `fetcher` é injetável para os testes. Mesmo contrato de erros do
+ * api/adzuna.js: 400 fonte desconhecida, 503 backend sem fetch, 502 fonte
+ * falhou/respondeu formato inesperado, 504 timeout. A validação do payload
+ * acontece antes de repassar, então o navegador só recebe dado no formato
+ * que o adaptador correspondente em src/jobSearch.js sabe ler.
+ */
 export async function handleSourcesRequest(
   request,
   response,

@@ -1,6 +1,17 @@
+// Proxy serverless da Adzuna Brasil (função em api/, executada na Vercel
+// em produção e pelo plugin do vite.config.js em desenvolvimento).
+//
+// Por que existe: a Adzuna exige app_id/app_key, e chave secreta nunca pode
+// ir para o navegador (qualquer pessoa a leria no código da página e
+// gastaria a cota). O navegador chama /api/adzuna?query=...&location=... e
+// só esta função, no servidor, acrescenta as credenciais das variáveis de
+// ambiente ADZUNA_APP_ID/ADZUNA_APP_KEY. Nenhum dado do perfil ou do
+// currículo passa por aqui — só cargo e local digitados na busca.
 const ADZUNA_API_URL = 'https://api.adzuna.com/v1/api/jobs/br/search/1'
 const REQUEST_TIMEOUT = 12000
 
+// Resposta JSON sempre com no-store: resultado de busca é dado do momento
+// e não deve ficar em cache de navegador/proxy reaproveitando vaga velha.
 function respond(response, status, payload) {
   response.statusCode = status
   response.setHeader('Content-Type', 'application/json; charset=utf-8')
@@ -8,6 +19,16 @@ function respond(response, status, payload) {
   response.end(JSON.stringify(payload))
 }
 
+/**
+ * Trata GET /api/adzuna?query=<cargo>&location=<local opcional>.
+ *
+ * `env` e `fetcher` são injetáveis para os testes rodarem sem rede e sem
+ * credenciais reais. Os códigos de erro distinguem o problema para a
+ * interface mostrar a mensagem certa: 400 entrada inválida, 503 servidor
+ * sem credenciais/configuração, 502 a Adzuna falhou ou respondeu algo
+ * inesperado, 504 ela demorou demais. O limite de 100 caracteres por campo
+ * evita consulta abusiva gastando a cota da chave.
+ */
 export async function handleAdzunaRequest(
   request,
   response,
@@ -44,6 +65,8 @@ export async function handleAdzunaRequest(
     return
   }
 
+  // Só cargo e local vêm da pessoa usuária; credenciais e tamanho da
+  // página são definidos aqui, no servidor, nunca aceitos da requisição.
   const url = new URL(ADZUNA_API_URL)
   url.searchParams.set('app_id', appId)
   url.searchParams.set('app_key', appKey)
@@ -52,6 +75,8 @@ export async function handleAdzunaRequest(
   url.searchParams.set('content-type', 'application/json')
   if (location) url.searchParams.set('where', location)
 
+  // Sem timeout, uma Adzuna travada seguraria a função serverless (e a
+  // busca na tela) até o limite da plataforma.
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT)
 
