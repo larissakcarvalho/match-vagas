@@ -14,7 +14,7 @@ import {
   parseRemoteOkJobs,
   parseWeWorkRemotelyFeed,
   searchJobs,
-} from './jobSearch.js'
+} from './jobSearch.ts'
 
 test('normalizes public job feeds and keeps source attribution links', () => {
   const arbeitnowJobs = parseArbeitnowJobs({

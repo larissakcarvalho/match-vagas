@@ -1,5 +1,5 @@
 import { unzipSync } from 'fflate'
-import { normalizeSkillName, normalizeText } from './skills.js'
+import { normalizeSkillName, normalizeText } from './skills.ts'
 import { decodeTextBytes } from './resumeText.js'
 
 // Integração legítima com o LinkedIn: a pessoa importa a exportação dos

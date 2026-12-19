@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { extractSkills, getSkillLabel, normalizeSkillName } from './skills.js'
+import { extractSkills, getSkillLabel, normalizeSkillName } from './skills.ts'
 
 test('extracts skills from a job description with aliases', () => {
   const skills = extractSkills(

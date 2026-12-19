@@ -1,4 +1,4 @@
-import { getSkillLabel, normalizeText, SKILLS } from './skills.js'
+import { getSkillLabel, normalizeText, SKILLS } from './skills.ts'
 
 // Tags de busca sugeridas a partir do perfil (habilidades confirmadas,
 // vindas da leitura do currículo, da importação do LinkedIn ou digitadas,

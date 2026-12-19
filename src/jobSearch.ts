@@ -12,12 +12,22 @@
 // Princípio importante: falha de uma fonte não derruba a busca. searchJobs
 // devolve as vagas das fontes que responderam e o status de cada fonte,
 // para a interface avisar quais falharam sem esconder o que deu certo.
+import type { Job, JobSourceId, SearchJobsResult } from './types.ts'
+
+// Resposta bruta de uma fonte: formato externo e não confiável, que cada
+// adaptador valida em tempo de execução antes de usar (formato inesperado
+// vira erro da fonte; item inválido é descartado). Por isso os payloads
+// entram como `any` nesta fronteira — o que sai daqui, porém, é sempre
+// Job[] no modelo único de types.ts, e é isso que o resto do app consome.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type RawPayload = any
+
 const CACHE_DURATION = 30 * 60 * 1000
 const REQUEST_TIMEOUT = 15000
-const providerCache = new Map()
+const providerCache = new Map<string, { jobs: Job[]; loadedAt: number }>()
 // Domínio oficial de cada fonte, usado por safeHttpsUrl para só aceitar
 // link de vaga que realmente pertence à fonte que o anunciou.
-const SOURCE_HOSTS = {
+const SOURCE_HOSTS: Record<JobSourceId, string> = {
   arbeitnow: 'arbeitnow.com',
   remoteok: 'remoteok.com',
   jobicy: 'jobicy.com',
@@ -37,9 +47,9 @@ const SOURCE_HOSTS = {
 // para outro site no cartão da vaga. A Adzuna ainda devolve alguns links
 // em http://; nesses casos promovemos para https:// em vez de descartar a
 // vaga. Devolver '' faz normalizeJob descartar o item inteiro.
-function safeHttpsUrl(value, sourceId) {
+function safeHttpsUrl(value: unknown, sourceId: JobSourceId): string {
   try {
-    const url = new URL(value)
+    const url = new URL(value as string)
     const allowedHost = SOURCE_HOSTS[sourceId]
     const isAllowedHost =
       allowedHost &&
@@ -57,16 +67,18 @@ function safeHttpsUrl(value, sourceId) {
 
 // As fontes são inconsistentes: o mesmo campo (tags, tipos) vem ora como
 // texto único, ora como lista. Aqui vira sempre lista de textos não vazios.
-function stringList(value) {
+function stringList(value: unknown): string[] {
   if (typeof value === 'string') return value.trim() ? [value] : []
   if (!Array.isArray(value)) return []
-  return value.filter((item) => typeof item === 'string' && item.trim())
+  return value.filter(
+    (item): item is string => typeof item === 'string' && Boolean(item.trim()),
+  )
 }
 
 // Datas chegam em segundos desde a época, em milissegundos (texto de 13
 // dígitos) ou em ISO. Normaliza tudo para ISO; data ilegível vira '' (a
 // interface mostra "Data não informada" em vez de uma data inventada).
-function normalizeDate(value) {
+function normalizeDate(value: unknown): string {
   if (typeof value === 'number' && Number.isFinite(value)) {
     const date = new Date(value * 1000)
     return Number.isNaN(date.getTime()) ? '' : date.toISOString()
@@ -96,6 +108,30 @@ function normalizeDate(value) {
  * ("não informado"), nunca zero, para o filtro de salário não tratar vaga
  * sem salário como vaga que paga nada.
  */
+// Entrada bruta de um adaptador: campos ainda sem garantia nenhuma
+// (podem faltar ou vir com tipo errado); normalizeJob é quem valida e
+// converte para o modelo Job, ou descarta devolvendo null.
+interface RawJobInput {
+  id: string
+  title?: unknown
+  company?: unknown
+  location?: unknown
+  remote?: unknown
+  tags?: unknown
+  jobType?: unknown
+  postedAt?: unknown
+  expiresAt?: unknown
+  description?: unknown
+  salaryMin?: unknown
+  salaryMax?: unknown
+  salaryCurrency?: unknown
+  salaryPeriod?: unknown
+  salaryText?: unknown
+  sourceId: JobSourceId
+  sourceName: string
+  sourceUrl?: unknown
+}
+
 function normalizeJob({
   id,
   title,
@@ -115,7 +151,7 @@ function normalizeJob({
   sourceId,
   sourceName,
   sourceUrl,
-}) {
+}: RawJobInput): Job | null {
   const safeUrl = safeHttpsUrl(sourceUrl, sourceId)
   if (!safeUrl || !title || !company) return null
 
@@ -130,8 +166,14 @@ function normalizeJob({
     postedAt: normalizeDate(postedAt),
     expiresAt: normalizeDate(expiresAt),
     searchText: String(description || '').replace(/<[^>]*>/g, ' '),
-    salaryMin: Number.isFinite(salaryMin) && salaryMin > 0 ? salaryMin : null,
-    salaryMax: Number.isFinite(salaryMax) && salaryMax > 0 ? salaryMax : null,
+    salaryMin:
+      Number.isFinite(salaryMin) && (salaryMin as number) > 0
+        ? (salaryMin as number)
+        : null,
+    salaryMax:
+      Number.isFinite(salaryMax) && (salaryMax as number) > 0
+        ? (salaryMax as number)
+        : null,
     salaryCurrency: String(salaryCurrency || ''),
     salaryPeriod: salaryPeriod === 'year' ? 'year' : 'month',
     salaryText: String(salaryText || ''),
@@ -148,17 +190,17 @@ function normalizeJob({
 // lança Error — searchJobs marca aquela fonte como erro e segue com as
 // outras, em vez de fingir que ela simplesmente não tinha vagas. Já um
 // item individual inválido dentro de uma resposta válida é só descartado
-// (normalizeJob devolve null e o .filter(Boolean) remove). Fontes que
+// (normalizeJob devolve null e o filtro remove). Fontes que
 // informam data de expiração têm as vagas vencidas descartadas aqui.
 // ---------------------------------------------------------------------------
-export function parseArbeitnowJobs(payload) {
+export function parseArbeitnowJobs(payload: RawPayload): Job[] {
   if (!Array.isArray(payload?.data)) {
     throw new Error('A resposta do Arbeitnow está em formato inesperado.')
   }
 
   return payload.data
-    .filter((job) => job && typeof job === 'object')
-    .map((job) =>
+    .filter((job: RawPayload) => job && typeof job === 'object')
+    .map((job: RawPayload) =>
       normalizeJob({
         id: `arbeitnow:${job.slug || job.url}`,
         title: job.title,
@@ -176,19 +218,19 @@ export function parseArbeitnowJobs(payload) {
         sourceUrl: job.url,
       }),
     )
-    .filter(Boolean)
+    .filter((job: Job | null): job is Job => job !== null)
 }
 
 // O Remote OK mistura um item de aviso legal na lista; itens sem `position`
 // não são vagas e ficam de fora.
-export function parseRemoteOkJobs(payload) {
+export function parseRemoteOkJobs(payload: RawPayload): Job[] {
   if (!Array.isArray(payload)) {
     throw new Error('A resposta do Remote OK está em formato inesperado.')
   }
 
   return payload
-    .filter((job) => job && typeof job === 'object' && job.position)
-    .map((job) =>
+    .filter((job: RawPayload) => job && typeof job === 'object' && job.position)
+    .map((job: RawPayload) =>
       normalizeJob({
         id: `remoteok:${job.id || job.slug}`,
         title: job.position,
@@ -207,17 +249,17 @@ export function parseRemoteOkJobs(payload) {
         sourceUrl: job.url,
       }),
     )
-    .filter(Boolean)
+    .filter((job: Job | null): job is Job => job !== null)
 }
 
-export function parseJobicyJobs(payload) {
+export function parseJobicyJobs(payload: RawPayload): Job[] {
   if (!Array.isArray(payload?.jobs)) {
     throw new Error('A resposta do Jobicy está em formato inesperado.')
   }
 
   return payload.jobs
-    .filter((job) => job && typeof job === 'object')
-    .map((job) =>
+    .filter((job: RawPayload) => job && typeof job === 'object')
+    .map((job: RawPayload) =>
       normalizeJob({
         id: `jobicy:${job.id}`,
         title: job.jobTitle,
@@ -238,18 +280,18 @@ export function parseJobicyJobs(payload) {
         sourceUrl: job.url,
       }),
     )
-    .filter(Boolean)
-    .filter((job) => !job.expiresAt || Date.parse(job.expiresAt) > Date.now())
+    .filter((job: Job | null): job is Job => job !== null)
+    .filter((job: Job) => !job.expiresAt || Date.parse(job.expiresAt) > Date.now())
 }
 
-export function parseRemoteJobsOrgJobs(payload) {
+export function parseRemoteJobsOrgJobs(payload: RawPayload): Job[] {
   if (!Array.isArray(payload?.data)) {
     throw new Error('A resposta do RemoteJobs.org está em formato inesperado.')
   }
 
   return payload.data
-    .filter((job) => job && typeof job === 'object')
-    .map((job) =>
+    .filter((job: RawPayload) => job && typeof job === 'object')
+    .map((job: RawPayload) =>
       normalizeJob({
         id: `remotejobs:${job.id}`,
         title: job.title,
@@ -265,13 +307,16 @@ export function parseRemoteJobsOrgJobs(payload) {
         sourceUrl: job.url,
       }),
     )
-    .filter(Boolean)
+    .filter((job: Job | null): job is Job => job !== null)
 }
 
 // Feed RSS: o título vem como "Empresa: Cargo" e a empresa é o trecho antes
 // dos dois-pontos. `Parser` é injetável porque o Node dos testes não tem
 // DOMParser.
-export function parseWeWorkRemotelyFeed(xml, Parser = globalThis.DOMParser) {
+export function parseWeWorkRemotelyFeed(
+  xml: unknown,
+  Parser: typeof DOMParser = globalThis.DOMParser,
+): Job[] {
   if (typeof xml !== 'string' || typeof Parser !== 'function') {
     throw new Error('Não foi possível interpretar o feed da We Work Remotely.')
   }
@@ -283,7 +328,8 @@ export function parseWeWorkRemotelyFeed(xml, Parser = globalThis.DOMParser) {
 
   return Array.from(document.querySelectorAll('item'))
     .map((item) => {
-      const get = (field) => item.querySelector(field)?.textContent?.trim() || ''
+      const get = (field: string): string =>
+        item.querySelector(field)?.textContent?.trim() || ''
       const skills = get('skills')
         .split(',')
         .map((skill) => skill.trim())
@@ -307,22 +353,22 @@ export function parseWeWorkRemotelyFeed(xml, Parser = globalThis.DOMParser) {
         sourceUrl: get('link') || get('guid'),
       })
     })
-    .filter(Boolean)
-    .filter((job) => !job.expiresAt || Date.parse(job.expiresAt) > Date.now())
+    .filter((job: Job | null): job is Job => job !== null)
+    .filter((job: Job) => !job.expiresAt || Date.parse(job.expiresAt) > Date.now())
 }
 
 // A Adzuna Brasil é a fonte com vagas locais (presenciais/híbridas também),
 // então ela não marca tudo como remoto: a modalidade é inferida do texto e
 // refinada depois por classifyJobModality (jobFilters.js). Empresa ausente
 // vira "Empresa não informada" porque normalizeJob exige empresa.
-export function parseAdzunaJobs(payload) {
+export function parseAdzunaJobs(payload: RawPayload): Job[] {
   if (!Array.isArray(payload?.results)) {
     throw new Error('A resposta da Adzuna está em formato inesperado.')
   }
 
   return payload.results
-    .filter((job) => job && typeof job === 'object')
-    .map((job) =>
+    .filter((job: RawPayload) => job && typeof job === 'object')
+    .map((job: RawPayload) =>
       normalizeJob({
         id: `adzuna:${job.id}`,
         title: job.title,
@@ -345,17 +391,17 @@ export function parseAdzunaJobs(payload) {
         sourceUrl: job.redirect_url,
       }),
     )
-    .filter(Boolean)
+    .filter((job: Job | null): job is Job => job !== null)
 }
 
-export function parseRemotiveJobs(payload) {
+export function parseRemotiveJobs(payload: RawPayload): Job[] {
   if (!Array.isArray(payload?.jobs)) {
     throw new Error('A resposta da Remotive está em formato inesperado.')
   }
 
   return payload.jobs
-    .filter((job) => job && typeof job === 'object')
-    .map((job) =>
+    .filter((job: RawPayload) => job && typeof job === 'object')
+    .map((job: RawPayload) =>
       normalizeJob({
         id: `remotive:${job.id}`,
         title: job.title,
@@ -372,17 +418,17 @@ export function parseRemotiveJobs(payload) {
         sourceUrl: job.url,
       }),
     )
-    .filter(Boolean)
+    .filter((job: Job | null): job is Job => job !== null)
 }
 
-export function parseHimalayasJobs(payload) {
+export function parseHimalayasJobs(payload: RawPayload): Job[] {
   if (!Array.isArray(payload?.jobs)) {
     throw new Error('A resposta da Himalayas está em formato inesperado.')
   }
 
   return payload.jobs
-    .filter((job) => job && typeof job === 'object')
-    .map((job) =>
+    .filter((job: RawPayload) => job && typeof job === 'object')
+    .map((job: RawPayload) =>
       normalizeJob({
         id: `himalayas:${job.guid || job.applicationLink}`,
         title: job.title,
@@ -408,18 +454,18 @@ export function parseHimalayasJobs(payload) {
         sourceUrl: job.guid || job.applicationLink,
       }),
     )
-    .filter(Boolean)
-    .filter((job) => !job.expiresAt || Date.parse(job.expiresAt) > Date.now())
+    .filter((job: Job | null): job is Job => job !== null)
+    .filter((job: Job) => !job.expiresAt || Date.parse(job.expiresAt) > Date.now())
 }
 
-export function parseWorkingNomadsJobs(payload) {
+export function parseWorkingNomadsJobs(payload: RawPayload): Job[] {
   if (!Array.isArray(payload)) {
     throw new Error('A resposta da Working Nomads está em formato inesperado.')
   }
 
   return payload
-    .filter((job) => job && typeof job === 'object')
-    .map((job) =>
+    .filter((job: RawPayload) => job && typeof job === 'object')
+    .map((job: RawPayload) =>
       normalizeJob({
         id: `workingnomads:${job.url}`,
         title: job.title,
@@ -440,18 +486,20 @@ export function parseWorkingNomadsJobs(payload) {
         sourceUrl: job.url,
       }),
     )
-    .filter(Boolean)
+    .filter((job: Job | null): job is Job => job !== null)
 }
 
 // Decodifica as entidades HTML mais comuns dos textos do Hacker News e da
 // Jobspresso. O &amp; é decodificado por último de propósito: se fosse o
 // primeiro, um "&amp;lt;" do texto original viraria "<" em duas passadas.
-function decodeEntities(text) {
+function decodeEntities(text: unknown): string {
   return String(text || '')
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) =>
+    .replace(/&#x([0-9a-f]+);/gi, (_: string, hex: string) =>
       String.fromCodePoint(Number.parseInt(hex, 16)),
     )
-    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replace(/&#(\d+);/g, (_: string, code: string) =>
+      String.fromCodePoint(Number(code)),
+    )
     .replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'")
     .replace(/&lt;/g, '<')
@@ -462,20 +510,20 @@ function decodeEntities(text) {
 
 // Hacker News "Who is hiring": cada vaga é um comentário de topo na thread
 // mensal, no formato "Empresa | Cargo | Local | Tipo" na primeira linha.
-export function parseHackerNewsJobs(payload) {
+export function parseHackerNewsJobs(payload: RawPayload): Job[] {
   if (!Array.isArray(payload?.hits)) {
     throw new Error('A resposta do Hacker News está em formato inesperado.')
   }
 
   return payload.hits
-    .filter((hit) => hit && typeof hit === 'object' && hit.comment_text)
+    .filter((hit: RawPayload) => hit && typeof hit === 'object' && hit.comment_text)
     .filter(
-      (hit) =>
+      (hit: RawPayload) =>
         hit.parent_id == null ||
         hit.story_id == null ||
         String(hit.parent_id) === String(hit.story_id),
     )
-    .map((hit) => {
+    .map((hit: RawPayload) => {
       const [firstLine = ''] = decodeEntities(hit.comment_text).split(/<p>/i)
       const parts = firstLine
         .replace(/<[^>]*>/g, ' ')
@@ -500,14 +548,17 @@ export function parseHackerNewsJobs(payload) {
         sourceUrl: `https://news.ycombinator.com/item?id=${hit.objectID}`,
       })
     })
-    .filter(Boolean)
+    .filter((job: Job | null): job is Job => job !== null)
 }
 
 // O Hacker News não tem feed de vagas pronto: primeiro descobrimos a thread
 // mensal "Who is hiring" mais recente e depois lemos os comentários dela
 // (no máximo 2 páginas de 200, para a busca não ficar lenta nem abusar da
 // API pública do Algolia).
-async function fetchHackerNewsJobs(fetcher, signal) {
+async function fetchHackerNewsJobs(
+  fetcher: typeof fetch,
+  signal: AbortSignal,
+): Promise<Job[]> {
   const storiesResponse = await fetcher(
     'https://hn.algolia.com/api/v1/search_by_date?tags=story,author_whoishiring&hitsPerPage=5',
     { signal },
@@ -516,12 +567,12 @@ async function fetchHackerNewsJobs(fetcher, signal) {
     throw new Error(`O site respondeu com o código ${storiesResponse.status}.`)
   }
   const stories = await storiesResponse.json()
-  const thread = (stories?.hits || []).find((hit) =>
+  const thread = (stories?.hits || []).find((hit: RawPayload) =>
     /who is hiring/i.test(hit.title || ''),
   )
   if (!thread) throw new Error('Thread "Who is hiring" não encontrada.')
 
-  const hits = []
+  const hits: RawPayload[] = []
   for (let page = 0; page < 2; page += 1) {
     const response = await fetcher(
       `https://hn.algolia.com/api/v1/search_by_date?tags=comment,story_${thread.objectID}&hitsPerPage=200&page=${page}`,
@@ -540,7 +591,10 @@ async function fetchHackerNewsJobs(fetcher, signal) {
 // Feed RSS do WordPress: empresa e local vêm juntos no campo com namespace
 // dc:creator ("Empresa<br>⚲ Local"), por isso a busca tenta a tag comum e
 // depois a versão com namespace.
-export function parseJobspressoFeed(xml, Parser = globalThis.DOMParser) {
+export function parseJobspressoFeed(
+  xml: unknown,
+  Parser: typeof DOMParser = globalThis.DOMParser,
+): Job[] {
   if (typeof xml !== 'string' || typeof Parser !== 'function') {
     throw new Error('Não foi possível interpretar o feed da Jobspresso.')
   }
@@ -552,7 +606,7 @@ export function parseJobspressoFeed(xml, Parser = globalThis.DOMParser) {
 
   return Array.from(document.querySelectorAll('item'))
     .map((item) => {
-      const get = (field) =>
+      const get = (field: string): string =>
         (
           item.querySelector(field) ||
           item.getElementsByTagName?.(`dc:${field}`)?.[0]
@@ -580,7 +634,7 @@ export function parseJobspressoFeed(xml, Parser = globalThis.DOMParser) {
         sourceUrl: get('link') || get('guid'),
       })
     })
-    .filter(Boolean)
+    .filter((job: Job | null): job is Job => job !== null)
 }
 
 // Registro das fontes consultadas em cada busca. Três jeitos de carregar:
@@ -590,7 +644,19 @@ export function parseJobspressoFeed(xml, Parser = globalThis.DOMParser) {
 // nas demais o feed inteiro é baixado uma vez, guardado em cache e filtrado
 // localmente a cada busca. Para adicionar uma fonte nova: escrever o
 // adaptador parse*, registrar aqui e incluir o domínio em SOURCE_HOSTS.
-const SOURCES = [
+interface JobSource {
+  id: JobSourceId
+  name: string
+  website: string
+  api?: string
+  responseType?: 'text'
+  buildUrl?: (query: string, location: string) => string
+  cacheKey?: (query: string, location: string) => string
+  parse?: (payload: RawPayload) => Job[]
+  fetchJobs?: (fetcher: typeof fetch, signal: AbortSignal) => Promise<Job[]>
+}
+
+const SOURCES: JobSource[] = [
   {
     id: 'arbeitnow',
     name: 'Arbeitnow',
@@ -631,12 +697,12 @@ const SOURCES = [
     id: 'adzuna',
     name: 'Adzuna Brasil',
     website: 'https://www.adzuna.com.br/',
-    buildUrl: (query, location) => {
+    buildUrl: (query: string, location: string) => {
       const params = new URLSearchParams({ query })
       if (location) params.set('location', location)
       return `/api/adzuna?${params.toString()}`
     },
-    cacheKey: (query, location) =>
+    cacheKey: (query: string, location: string) =>
       `adzuna:${normalizeText(query)}:${normalizeText(location)}`,
     parse: parseAdzunaJobs,
   },
@@ -644,11 +710,11 @@ const SOURCES = [
     id: 'remotive',
     name: 'Remotive',
     website: 'https://remotive.com/',
-    buildUrl: (query) => {
+    buildUrl: (query: string) => {
       const params = new URLSearchParams({ search: query, limit: '50' })
       return `https://remotive.com/api/remote-jobs?${params.toString()}`
     },
-    cacheKey: (query) => `remotive:${normalizeText(query)}`,
+    cacheKey: (query: string) => `remotive:${normalizeText(query)}`,
     parse: parseRemotiveJobs,
   },
   {
@@ -681,7 +747,10 @@ const SOURCES = [
   },
 ]
 
-function normalizeText(value) {
+// Cópia local da normalização de skills.ts: este módulo nasceu
+// independente do dicionário de habilidades e continua assim nesta
+// etapa; unificar as duas é limpeza futura, sem mudança de comportamento.
+function normalizeText(value: unknown): string {
   return String(value || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -692,7 +761,7 @@ function normalizeText(value) {
 // que vale mais que na descrição. O else-if evita contar o mesmo termo duas
 // vezes — um título certeiro não perde para uma descrição que repete a
 // palavra-chave muitas vezes.
-function getRelevance(job, queryTerms) {
+function getRelevance(job: Job, queryTerms: string[]): number {
   const title = normalizeText(job.title)
   const details = normalizeText(
     [job.company, job.jobType, job.tags.join(' ')].join(' '),
@@ -715,7 +784,11 @@ function getRelevance(job, queryTerms) {
 // "remote/remoto/worldwide" no texto pesquisável, para buscar "remoto"
 // encontrar vaga anunciada como "Remote" e vice-versa. Ordena por
 // relevância e, no empate, pela vaga mais recente.
-export function filterJobs(jobs, query, location = '') {
+export function filterJobs(
+  jobs: Job[],
+  query: unknown,
+  location: unknown = '',
+): Job[] {
   const queryTerms = normalizeText(query).trim().split(/\s+/).filter(Boolean)
   const locationTerms = normalizeText(location)
     .trim()
@@ -763,7 +836,12 @@ export function filterJobs(jobs, query, location = '') {
 // novo na próxima busca. O timeout de 15s impede uma fonte travada de
 // segurar o resultado das outras. Quando o erro vem das nossas funções
 // serverless, a mensagem em pt-BR delas é repassada para a interface.
-async function loadProvider(source, fetcher, query, location) {
+async function loadProvider(
+  source: JobSource,
+  fetcher: typeof fetch,
+  query: string,
+  location: string,
+): Promise<Job[]> {
   const cacheKey = source.cacheKey?.(query, location) || source.id
   const cached = providerCache.get(cacheKey)
   if (cached && Date.now() - cached.loadedAt < CACHE_DURATION) {
@@ -780,9 +858,10 @@ async function loadProvider(source, fetcher, query, location) {
       return jobs
     }
 
+    // Toda fonte sem fetchJobs tem buildUrl ou api (ver SOURCES).
     const url = source.buildUrl
       ? source.buildUrl(query, location)
-      : source.api
+      : (source.api as string)
     const response = await fetcher(url, { signal: controller.signal })
     if (!response.ok) {
       if (
@@ -798,7 +877,7 @@ async function loadProvider(source, fetcher, query, location) {
 
     const payload =
       source.responseType === 'text' ? await response.text() : await response.json()
-    const jobs = source.parse(payload)
+    const jobs = (source.parse as NonNullable<JobSource['parse']>)(payload)
     providerCache.set(cacheKey, { jobs, loadedAt: Date.now() })
     return jobs
   } finally {
@@ -815,7 +894,11 @@ async function loadProvider(source, fetcher, query, location) {
  * filtrado/ordenado por filterJobs. `fetcher` é injetável para os testes
  * rodarem sem rede.
  */
-export async function searchJobs(query, location = '', fetcher = globalThis.fetch) {
+export async function searchJobs(
+  query: unknown,
+  location: unknown = '',
+  fetcher: typeof fetch = globalThis.fetch,
+): Promise<SearchJobsResult> {
   const normalizedQuery = String(query || '').trim()
   const normalizedLocation = String(location || '').trim()
 
@@ -840,7 +923,7 @@ export async function searchJobs(query, location = '', fetcher = globalThis.fetc
           id: source.id,
           name: source.name,
           website: source.website,
-          status: 'loaded',
+          status: 'loaded' as const,
           count: matches.length,
           jobs: matches,
         }
@@ -849,7 +932,7 @@ export async function searchJobs(query, location = '', fetcher = globalThis.fetc
           id: source.id,
           name: source.name,
           website: source.website,
-          status: 'error',
+          status: 'error' as const,
           error:
             error instanceof Error
               ? error.message

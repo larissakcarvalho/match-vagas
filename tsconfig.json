@@ -1,0 +1,25 @@
+{
+  // Etapa 1 da migração para TypeScript: só o núcleo puro já convertido
+  // (src/types.ts, skills.ts, match.ts, ranking.ts, jobSearch.ts) é
+  // conferido. O restante do app continua em JavaScript e entra nas
+  // próximas etapas; por isso allowJs/checkJs ficam desligados — ligar
+  // agora apontaria centenas de erros em código que ainda não foi
+  // convertido, sem dizer nada sobre o núcleo.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    // Os imports entre módulos usam a extensão real (.ts/.js) porque os
+    // testes rodam direto no Node, sem bundler; o Vite resolve igual.
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "forceConsistentCasingInFileNames": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "types": []
+  },
+  "include": ["src/**/*.ts"]
+}

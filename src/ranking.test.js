@@ -4,7 +4,7 @@ import {
   countHighMatches,
   filterByMinScore,
   sortByMatchScore,
-} from './ranking.js'
+} from './ranking.ts'
 
 const items = [
   { id: 'media', score: 55 },

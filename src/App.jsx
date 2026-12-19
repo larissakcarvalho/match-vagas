@@ -6,7 +6,7 @@
 // a gente chama essas funções e mostra o resultado. Não há servidor de
 // dados nem conta: candidaturas/perfil/preferências ficam no localStorage e
 // o currículo no IndexedDB, tudo neste navegador. As únicas chamadas de
-// rede são a busca de vagas nas fontes públicas (jobSearch.js + api/).
+// rede são a busca de vagas nas fontes públicas (jobSearch.ts + api/).
 //
 // Abas: Buscar vagas · Meu perfil · Candidaturas · Acompanhamento
 // (tabs.js cuida do hash da URL e da navegação por teclado).
@@ -24,20 +24,20 @@ import {
   loadApplications,
   saveApplications,
 } from './applications.js'
-import { searchJobs } from './jobSearch.js'
+import { searchJobs } from './jobSearch.ts'
 import {
   getProfileSkillLabel,
   loadProfile,
   parseProfileList,
   saveProfile,
 } from './profile.js'
-import { MATCH_LEVELS, matchJob } from './match.js'
+import { MATCH_LEVELS, matchJob } from './match.ts'
 import {
   countHighMatches,
   filterByMinScore,
   MIN_SCORE_OPTIONS,
   sortByMatchScore,
-} from './ranking.js'
+} from './ranking.ts'
 import {
   normalizeLinkedInUrl,
   parseLinkedInImportFiles,
@@ -58,7 +58,7 @@ import {
   loadResumeFile,
   saveResumeFile,
 } from './resumeStorage.js'
-import { getSkillLabel, SKILLS } from './skills.js'
+import { getSkillLabel, SKILLS } from './skills.ts'
 import { suggestSearchTags } from './searchTags.js'
 import { decideAutoSearch } from './autoSearch.js'
 import { DEFAULT_TAB, hashForTab, nextTabId, tabFromHash, TABS } from './tabs.js'

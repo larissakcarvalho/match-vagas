@@ -44,7 +44,7 @@ function respond(response, status, payload) {
  * api/adzuna.js: 400 fonte desconhecida, 503 backend sem fetch, 502 fonte
  * falhou/respondeu formato inesperado, 504 timeout. A validação do payload
  * acontece antes de repassar, então o navegador só recebe dado no formato
- * que o adaptador correspondente em src/jobSearch.js sabe ler.
+ * que o adaptador correspondente em src/jobSearch.ts sabe ler.
  */
 export async function handleSourcesRequest(
   request,

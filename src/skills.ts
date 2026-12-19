@@ -7,7 +7,9 @@
 // Cada habilidade tem um id estável, um rótulo para exibição e apelidos
 // (formas alternativas de escrever a mesma habilidade).
 
-export const SKILLS = [
+import type { Skill, SkillId } from './types.ts'
+
+export const SKILLS: Skill[] = [
   // Frontend
   { id: 'html', label: 'HTML', category: 'Frontend', aliases: ['html5'] },
   { id: 'css', label: 'CSS', category: 'Frontend', aliases: ['css3'] },
@@ -294,14 +296,14 @@ export const SKILLS = [
 // Normalização para comparação: sem acentos e em minúsculas, para
 // "Currículo", "curriculo" e "CURRÍCULO" casarem. É a base de quase toda
 // busca/comparação textual do app.
-export function normalizeText(value) {
+export function normalizeText(value: unknown): string {
   return String(value || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
 }
 
-function escapeRegExp(value) {
+function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
@@ -309,7 +311,7 @@ function escapeRegExp(value) {
 // outra palavra: "java" não pode casar dentro de "javascript", nem "sql"
 // dentro de "mysql", nem "js" dentro de "react.js". Pontos e símbolos
 // fazem parte do termo (node.js, c#).
-function aliasPattern(alias) {
+function aliasPattern(alias: string): RegExp {
   const normalized = normalizeText(alias).trim()
   return new RegExp(
     `(?<![a-z0-9.])${escapeRegExp(normalized)}(?![a-z0-9])`,
@@ -330,13 +332,13 @@ const skillById = new Map(SKILLS.map((skill) => [skill.id, skill]))
 
 // Rótulo de exibição; habilidade digitada livremente pela pessoa (fora do
 // dicionário) é exibida como foi digitada.
-export function getSkillLabel(skillId) {
+export function getSkillLabel(skillId: SkillId): string {
   return skillById.get(skillId)?.label ?? skillId
 }
 
 // Converte um nome digitado pela pessoa ("React.js", "node", "JS") no id
 // canônico da habilidade, ou devolve null quando não é conhecida.
-export function normalizeSkillName(name) {
+export function normalizeSkillName(name: unknown): SkillId | null {
   const normalized = normalizeText(name).trim()
   if (!normalized) return null
 
@@ -353,7 +355,7 @@ export function normalizeSkillName(name) {
 // Habilidades compostas absorvem a habilidade simples contida no nome,
 // para a vaga não contar duas vezes a mesma exigência ("React Native"
 // não é "React" + "React Native"; "Tailwind CSS" não é "CSS" à parte).
-const ABSORBED_SKILLS = {
+const ABSORBED_SKILLS: Record<string, SkillId[]> = {
   'react-native': ['react'],
   tailwind: ['css'],
   sqlserver: ['sql'],
@@ -361,7 +363,7 @@ const ABSORBED_SKILLS = {
 
 // Extrai os ids das habilidades mencionadas em um texto livre (descrição
 // da vaga, anotações etc.), sem repetir e na ordem do dicionário.
-export function extractSkills(text) {
+export function extractSkills(text: unknown): SkillId[] {
   const normalized = normalizeText(text)
   if (!normalized.trim()) return []
 

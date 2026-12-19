@@ -5,7 +5,7 @@
 // receber um perfil no mesmo formato, venha ele da digitação, do currículo
 // ou da importação do LinkedIn.
 import { normalizeLinkedInUrl } from './linkedin.js'
-import { getSkillLabel, normalizeSkillName, normalizeText } from './skills.js'
+import { getSkillLabel, normalizeSkillName, normalizeText } from './skills.ts'
 
 // A chave mantém o nome antigo do app (Trilha de Vagas) por
 // compatibilidade: renomear apagaria os dados já salvos no navegador.

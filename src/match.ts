@@ -1,4 +1,5 @@
-import { extractSkills, getSkillLabel, normalizeText } from './skills.js'
+import { extractSkills, getSkillLabel, normalizeText } from './skills.ts'
+import type { MatchLevel, MatchResult, Profile } from './types.ts'
 
 // Compatibilidade entre o perfil e uma vaga: o coração do Match Vagas.
 //
@@ -6,21 +7,21 @@ import { extractSkills, getSkillLabel, normalizeText } from './skills.js'
 // pedidas que a pessoa já tem — porque quem usa precisa entender o porquê
 // da nota (a interface lista o que ela tem e o que falta), e não confiar
 // numa caixa-preta. As faixas (70% alta, 40% média) são as mesmas usadas
-// por ranking.js e relatedJobs.js; mudar aqui pede revisar os três.
+// por ranking.ts e relatedJobs.js; mudar aqui pede revisar os três.
 
 // Bônus pequeno quando o cargo combina com um cargo desejado: desempata a
 // favor do que a pessoa quer, sem mascarar falta de habilidade (10 pontos
 // não transformam vaga incompatível em "alta compatibilidade" sozinhos).
 const ROLE_BONUS = 10
 
-export const MATCH_LEVELS = {
+export const MATCH_LEVELS: Record<MatchLevel, string> = {
   high: 'Alta compatibilidade',
   medium: 'Compatibilidade média',
   low: 'Baixa compatibilidade',
   unknown: 'Sem dados para comparar',
 }
 
-function getLevel(score) {
+function getLevel(score: number | null): MatchLevel {
   if (score === null) return 'unknown'
   if (score >= 70) return 'high'
   if (score >= 40) return 'medium'
@@ -30,7 +31,10 @@ function getLevel(score) {
 // Cargo desejado aparece no título da vaga? Comparação sem acento/caixa,
 // como substring, porque títulos variam ("Desenvolvedora React Júnior"
 // contém o cargo desejado "React").
-function titleMatchesDesiredRole(title, desiredRoles) {
+function titleMatchesDesiredRole(
+  title: string,
+  desiredRoles: string[],
+): boolean {
   const normalizedTitle = normalizeText(title)
   if (!normalizedTitle.trim()) return false
 
@@ -48,7 +52,10 @@ function titleMatchesDesiredRole(title, desiredRoles) {
 // pequeno quando o cargo da vaga combina com um cargo desejado.
 // Se nenhuma habilidade é reconhecida na vaga, score é null: a interface
 // mostra "sem dados para comparar" em vez de uma nota inventada.
-export function matchJob(profile, { title = '', description = '' } = {}) {
+export function matchJob(
+  profile: Pick<Profile, 'skills' | 'desiredRoles'> | null | undefined,
+  { title = '', description = '' }: { title?: string; description?: string } = {},
+): MatchResult {
   const required = extractSkills(`${title} ${description}`)
   const profileSkills = new Set(profile?.skills ?? [])
   const have = required.filter((skillId) => profileSkills.has(skillId))
