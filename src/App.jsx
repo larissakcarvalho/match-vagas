@@ -211,6 +211,14 @@ function Icon({ name }) {
       </>
     ),
     close: <path d="m6 6 12 12M18 6 6 18" />,
+    // Pessoa de braços abertos: símbolo desenhado no mesmo traço dos
+    // outros ícones, em vez de emoji (que muda de aparelho para aparelho).
+    accessibility: (
+      <>
+        <circle cx="12" cy="4.5" r="2" />
+        <path d="M3.5 9.5h17M12 9.5v5m0 0-3.2 6.5M12 14.5l3.2 6.5" />
+      </>
+    ),
     file: (
       <>
         <path d="M6 2h8l5 5v15H6z" />
@@ -549,6 +557,26 @@ function ApplicationCard({
             </a>
           )}
         </div>
+        {/* Mudar o status é a ação mais frequente da aba: seletor direto
+            no cartão, sem precisar abrir a edição completa. A mudança
+            passa pelo mesmo caminho das ações rápidas, então a linha do
+            tempo registra a troca igual. */}
+        <label className="application-status-control">
+          <span>Mudar status</span>
+          <select
+            aria-label={`Mudar status de ${application.title} na ${application.company}`}
+            onChange={(event) =>
+              onQuickStatus(application, event.target.value)
+            }
+            value={application.status}
+          >
+            {APPLICATION_STATUSES.map((status) => (
+              <option key={status.id} value={status.id}>
+                {status.label}
+              </option>
+            ))}
+          </select>
+        </label>
         {application.notes && (
           <p className="application-notes">{application.notes}</p>
         )}
@@ -792,6 +820,12 @@ function App() {
   )
   const tabRefs = useRef({})
   const [appNotice, setAppNotice] = useState(null)
+  // Exclusão com desfazer: guarda a candidatura removida e a posição dela
+  // por alguns segundos. Nada muda no armazenamento além da remoção já
+  // persistida; desfazer reinsere o registro inteiro (histórico e linha
+  // do tempo inclusos) e persiste de novo pelo caminho único.
+  const [deletedApplication, setDeletedApplication] = useState(null)
+  const deleteUndoTimerRef = useRef(null)
 
   // Troca de aba refletindo no hash (link direto e botão voltar funcionam);
   // focusTab devolve o foco para a aba ao navegar pelas setas do teclado.
@@ -1039,6 +1073,34 @@ function App() {
     .map((id) => uniqueJobs.find((job) => job.id === id))
     .filter(Boolean)
   const weeklyProgress = getWeeklyGoalProgress(applications, weeklyGoal)
+  // Contadores da navegação e dos filtros: a aba/filtro já diz quantos
+  // itens há e onde algo pede ação, sem precisar entrar em cada tela.
+  const filterCounts = Object.fromEntries(
+    FILTERS.map((filter) => [
+      filter.id,
+      filter.id === 'all'
+        ? applications.length
+        : applications.filter((item) => item.status === filter.id).length,
+    ]),
+  )
+  // Selo da aba Acompanhamento: candidaturas paradas têm prioridade;
+  // sem parada, mostra o andamento da meta da semana.
+  const acompanhamentoBadge =
+    staleApplications.length > 0
+      ? {
+          text: String(staleApplications.length),
+          tone: 'attention',
+          description: `${staleApplications.length} ${
+            staleApplications.length === 1
+              ? 'candidatura aguardando retorno'
+              : 'candidaturas aguardando retorno'
+          }`,
+        }
+      : {
+          text: `${weeklyProgress.count}/${weeklyProgress.goal}`,
+          tone: 'goal',
+          description: `meta da semana: ${weeklyProgress.count} de ${weeklyProgress.goal} candidaturas`,
+        }
   const editingApplication = applications.find(
     (application) => application.id === editingId,
   )
@@ -1711,9 +1773,37 @@ function App() {
     )
     if (!confirmed) return
 
+    const index = applications.findIndex((item) => item.id === application.id)
     updateApplications(
       applications.filter((item) => item.id !== application.id),
     )
+    // Janela curta para desfazer um clique errado: como os dados são só
+    // locais, sem isso a exclusão apagaria o histórico para sempre.
+    window.clearTimeout(deleteUndoTimerRef.current)
+    setDeletedApplication({ application, index })
+    deleteUndoTimerRef.current = window.setTimeout(() => {
+      setDeletedApplication(null)
+    }, 8000)
+  }
+
+  function handleUndoDelete() {
+    if (!deletedApplication) return
+    window.clearTimeout(deleteUndoTimerRef.current)
+    const next = [...applications]
+    // Volta para a posição original (ou para o fim, se a lista encolheu
+    // nesse meio-tempo), com o registro inteiro, sem recriar nada.
+    const position = Math.min(
+      Math.max(deletedApplication.index, 0),
+      next.length,
+    )
+    next.splice(position, 0, deletedApplication.application)
+    updateApplications(next)
+    setDeletedApplication(null)
+  }
+
+  function dismissUndoDelete() {
+    window.clearTimeout(deleteUndoTimerRef.current)
+    setDeletedApplication(null)
   }
 
   function handleQuickStatus(application, status) {
@@ -1859,6 +1949,17 @@ function App() {
             {TABS.map((tab) => (
               <button
                 aria-controls={`painel-${tab.id}`}
+                aria-label={
+                  tab.id === 'candidaturas'
+                    ? `Candidaturas, ${applications.length} ${
+                        applications.length === 1
+                          ? 'oportunidade acompanhada'
+                          : 'oportunidades acompanhadas'
+                      }`
+                    : tab.id === 'acompanhamento'
+                      ? `Acompanhamento, ${acompanhamentoBadge.description}`
+                      : tab.label
+                }
                 aria-selected={activeTab === tab.id}
                 className={`tab-button ${activeTab === tab.id ? 'tab-active' : ''}`}
                 id={`aba-${tab.id}`}
@@ -1873,6 +1974,21 @@ function App() {
                 type="button"
               >
                 {tab.label}
+                {/* Selo visual do contador; o número já está no nome
+                    acessível do botão, por isso aria-hidden aqui. */}
+                {tab.id === 'candidaturas' && applications.length > 0 && (
+                  <span aria-hidden="true" className="tab-badge">
+                    {applications.length}
+                  </span>
+                )}
+                {tab.id === 'acompanhamento' && (
+                  <span
+                    aria-hidden="true"
+                    className={`tab-badge tab-badge-${acompanhamentoBadge.tone}`}
+                  >
+                    {acompanhamentoBadge.text}
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -1902,7 +2018,7 @@ function App() {
               ref={accessibilityToggleRef}
               type="button"
             >
-              <span aria-hidden="true">♿</span> Acessibilidade
+              <Icon name="accessibility" /> Acessibilidade
             </button>
             {isAccessibilityOpen && (
               <div
@@ -2052,6 +2168,30 @@ function App() {
 
       <main id="conteudo">
 
+        {deletedApplication && (
+          <div aria-live="polite" className="app-notice" role="status">
+            <span>
+              Candidatura excluída: {deletedApplication.application.title} na{' '}
+              {deletedApplication.application.company}.
+            </span>
+            <button
+              className="app-notice-action"
+              onClick={handleUndoDelete}
+              type="button"
+            >
+              Desfazer
+            </button>
+            <button
+              aria-label="Fechar aviso de exclusão"
+              className="app-notice-close"
+              onClick={dismissUndoDelete}
+              type="button"
+            >
+              ×
+            </button>
+          </div>
+        )}
+
         {appNotice && (
           <div aria-live="polite" className="app-notice" role="status">
             <span>{appNotice.message}</span>
@@ -2101,11 +2241,35 @@ function App() {
             Pesquise vagas reais, compare oportunidades e acompanhe suas
             candidaturas em um só lugar.
           </p>
-          <p className="hero-source-note">
-            Resultados de Arbeitnow, Remote OK, Jobicy, RemoteJobs.org, We Work
-            Remotely, Adzuna Brasil, Remotive, Himalayas, Working Nomads,
-            Hacker News (Who is hiring) e Jobspresso.
-          </p>
+          {/* Selos de prova escaneáveis no lugar do parágrafo de fontes:
+              o diferencial aparece em segundos e a lista completa das
+              fontes continua acessível, recolhida, sem esconder nada. */}
+          <ul aria-label="Como o Match Vagas funciona" className="hero-proof-list">
+            <li>11 fontes de vagas</li>
+            <li>Score sem nota inventada</li>
+            <li>Dados só no seu navegador</li>
+            <li>Sem IA externa</li>
+          </ul>
+          <details className="hero-source-note hero-sources-details">
+            <summary>Ver as 11 fontes</summary>
+            <ul className="hero-sources-list">
+              {[
+                'Arbeitnow',
+                'Remote OK',
+                'Jobicy',
+                'RemoteJobs.org',
+                'We Work Remotely',
+                'Adzuna Brasil',
+                'Remotive',
+                'Himalayas',
+                'Working Nomads',
+                'Hacker News (Who is hiring)',
+                'Jobspresso',
+              ].map((source) => (
+                <li key={source}>{source}</li>
+              ))}
+            </ul>
+          </details>
         </div>
         <aside className="job-search-panel" ref={searchPanelRef}>
           <form className="job-search-form" onSubmit={handleOnlineSearch}>
@@ -2116,7 +2280,7 @@ function App() {
                 maxLength={100}
                 onChange={(event) => setOnlineQuery(event.target.value)}
                 ref={searchInputRef}
-                placeholder="Ex.: designer, analista de dados"
+                placeholder="Ex.: desenvolvedora júnior, suporte técnico"
                 required
                 type="search"
                 value={onlineQuery}
@@ -2128,7 +2292,7 @@ function App() {
                 autoComplete="off"
                 maxLength={100}
                 onChange={(event) => setOnlineLocation(event.target.value)}
-                placeholder="Ex.: São Paulo, remoto"
+                placeholder="Ex.: remoto, Brasil"
                 type="search"
                 value={onlineLocation}
               />
@@ -3219,9 +3383,9 @@ function App() {
                 type="button"
               >
                 {filter.label}
-                {filter.id === 'all' && (
-                  <span className="filter-count">{applications.length}</span>
-                )}
+                <span className="filter-count">
+                  {filterCounts[filter.id] ?? 0}
+                </span>
               </button>
             ))}
           </div>
@@ -3256,21 +3420,31 @@ function App() {
             </h3>
             <p>
               {applications.length === 0
-                ? 'Salve uma oportunidade para acompanhar o processo seletivo em um só lugar.'
+                ? 'Aqui você acompanha o status de cada processo, a linha do tempo, a compatibilidade com seu perfil e lembretes de follow-up. Comece buscando vagas ou adicione uma manualmente.'
                 : hiddenApplicationCount > 0 &&
                     visibleApplications.length === 0
                   ? `${hiddenApplicationCount} ${hiddenApplicationCount === 1 ? 'oportunidade ficou escondida' : 'oportunidades ficaram escondidas'} pelo filtro de compatibilidade mínima. Limpe o filtro para vê-las.`
                   : 'Tente outra busca ou escolha um filtro diferente.'}
             </p>
             {applications.length === 0 && (
-              <button
-                className="secondary-button"
-                onClick={openCreateForm}
-                type="button"
-              >
-                <Icon name="plus" />
-                Adicionar primeira vaga
-              </button>
+              <div className="empty-state-actions">
+                <button
+                  className="primary-button"
+                  onClick={() => selectTab('buscar')}
+                  type="button"
+                >
+                  <Icon name="search" />
+                  Buscar vagas
+                </button>
+                <button
+                  className="secondary-button"
+                  onClick={openCreateForm}
+                  type="button"
+                >
+                  <Icon name="plus" />
+                  Adicionar manualmente
+                </button>
+              </div>
             )}
           </div>
         )}
@@ -3354,6 +3528,38 @@ function App() {
           </section>
         )}
 
+      {applications.length === 0 && (
+        <div className="empty-state empty-state-compact">
+          <span className="empty-icon">
+            <Icon name="briefcase" />
+          </span>
+          <h3>Seu progresso aparece aqui.</h3>
+          <p>
+            Com candidaturas acompanhadas, esta aba mostra processos ativos,
+            entrevistas, ofertas, sua meta da semana e o plano de estudos
+            para destravar mais vagas.
+          </p>
+          <div className="empty-state-actions">
+            <button
+              className="primary-button"
+              onClick={() => selectTab('buscar')}
+              type="button"
+            >
+              <Icon name="search" />
+              Buscar vagas
+            </button>
+            <button
+              className="secondary-button"
+              onClick={() => selectTab('candidaturas')}
+              type="button"
+            >
+              Ver candidaturas
+            </button>
+          </div>
+        </div>
+      )}
+
+      {applications.length > 0 && (
       <section aria-label="Resumo das candidaturas" className="stats-grid" id="acompanhamento">
         <StatCard
           icon="briefcase"
@@ -3380,6 +3586,7 @@ function App() {
           value={stats.offers}
         />
       </section>
+      )}
 
       <div className="dashboard-grid">
       <section aria-labelledby="weekly-goal-title" className="weekly-goal-section">
