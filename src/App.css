@@ -3967,3 +3967,206 @@ textarea {
 .application-status-control select:hover {
   border-color: #6d5aa8;
 }
+
+/* Comparador visível: barra fixa enquanto há vagas selecionadas, porque o
+   painel fica depois de todos os resultados e o clique parecia morto. */
+.compare-bar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 20;
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 14px 16px;
+  border: 1px solid #6d5aa8;
+  border-radius: 16px;
+  background: #2e2650;
+  box-shadow: 0 16px 40px rgb(0 0 0 / 45%);
+  color: #f3efff;
+}
+
+.compare-bar-text {
+  margin: 0;
+  font-size: 14px;
+}
+
+.compare-bar-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.compare-bar-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid #6d5aa8;
+  border-radius: 999px;
+  background: var(--surface-inset);
+  font-size: 13px;
+}
+
+.compare-bar-list li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compare-bar-remove {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #e9e2fb;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.compare-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.compare-bar-actions button {
+  min-height: 44px;
+}
+
+.compare-bar-hint {
+  color: #d9cffb;
+  font-size: 13.5px;
+}
+
+.compare-section {
+  scroll-margin-top: 96px;
+}
+
+.compare-score {
+  font-size: 26px;
+  line-height: 1.1;
+}
+
+.compare-level {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.compare-remove-button {
+  display: block;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px solid #453a6e;
+  border-radius: 10px;
+  background: transparent;
+  color: #e9e2fb;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.compare-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.compare-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.compare-chip.have {
+  border: 1px solid #2f7d5c;
+  background: #14352a;
+  color: #b8f0d4;
+}
+
+.compare-chip.missing {
+  border: 1px solid #8a6a2f;
+  background: #3a2d12;
+  color: #ffe1a8;
+}
+
+.compare-actions {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.compare-actions button,
+.compare-actions a {
+  min-height: 44px;
+}
+
+/* Plano de estudos acionável: ordem, impacto e próximo passo claros. */
+.study-plan-first {
+  margin: 16px 0 0;
+  padding: 12px 16px;
+  border: 1px solid #6d5aa8;
+  border-radius: 12px;
+  background: #2e2650;
+  color: #f3efff;
+  font-size: 15px;
+}
+
+.study-plan-item {
+  align-items: flex-start;
+}
+
+.study-plan-rank {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 800;
+}
+
+.study-plan-item-body {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+
+.study-plan-bar {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #3d3465;
+}
+
+.study-plan-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #8b5cf6, #d946ef);
+}
+
+.study-plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.study-plan-actions button {
+  min-height: 44px;
+}
