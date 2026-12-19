@@ -1,4 +1,4 @@
-import { SKILLS } from './skills.js'
+import { SKILLS } from './skills.ts'
 
 // Vagas que "também podem interessar": compatibilidade parcial ou relação
 // indireta com o perfil, apresentadas como sugestões separadas das vagas

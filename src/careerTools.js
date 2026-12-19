@@ -6,7 +6,7 @@
 // desejados e LinkedIn que ela mesma informou no perfil.
 
 import { APPLICATION_STATUSES } from './applications.js'
-import { getSkillLabel } from './skills.js'
+import { getSkillLabel } from './skills.ts'
 
 function listInPortuguese(items) {
   const clean = [...new Set((items ?? []).filter(Boolean))]

@@ -1,4 +1,4 @@
-import { extractSkills } from './skills.js'
+import { extractSkills } from './skills.ts'
 
 // Modelo e regras do currículo anexado ao perfil. Este módulo é lógica
 // pura (sem navegador): o arquivo em si fica no IndexedDB

@@ -4,10 +4,10 @@
 // habilidades ausentes por frequência. Para cada habilidade, calcula
 // também em quantas vagas ela faria a compatibilidade subir de faixa
 // (baixa -> média/alta ou média -> alta), simulando a mesma fórmula do
-// match.js com uma habilidade a mais. Nenhuma nota é inventada: só entram
+// match.ts com uma habilidade a mais. Nenhuma nota é inventada: só entram
 // vagas com habilidades reconhecidas e habilidades realmente ausentes.
 
-import { getSkillLabel } from './skills.js'
+import { getSkillLabel } from './skills.ts'
 
 function levelOf(score) {
   if (score === null) return 'unknown'

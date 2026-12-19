@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { matchJob } from './match.js'
+import { matchJob } from './match.ts'
 
 const profile = {
   skills: ['react', 'nodejs', 'mysql', 'jwt'],

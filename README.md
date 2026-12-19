@@ -62,7 +62,11 @@ O endpoint `/api/adzuna` é servido localmente pelo Vite e, em produção, como 
 
 ## Tecnologias
 
-React, Vite, JavaScript, `localStorage`, IndexedDB, pdf.js (`pdfjs-dist`) para ler PDFs e `fflate` para ler DOCX, ODT e o ZIP da exportação do LinkedIn no navegador.
+React, Vite, JavaScript e TypeScript (migração em andamento, ver abaixo), `localStorage`, IndexedDB, pdf.js (`pdfjs-dist`) para ler PDFs e `fflate` para ler DOCX, ODT e o ZIP da exportação do LinkedIn no navegador.
+
+### Migração para TypeScript
+
+A migração é incremental, um módulo por vez, sem mudar comportamento e com os testes verdes a cada etapa. Na etapa 1 foram convertidos o núcleo puro — `src/types.ts` (tipos centrais de vaga, perfil, compatibilidade e fontes), `src/skills.ts` (dicionário e normalização de habilidades), `src/match.ts` (nota de compatibilidade), `src/ranking.ts` (ordenação e filtro por nota) e `src/jobSearch.ts` (as 11 fontes e a normalização das vagas). O restante continua em JavaScript por enquanto: a interface (`App.jsx`, `main.jsx`), perfil e candidaturas, currículo/LinkedIn, filtros, comparador, plano de estudos e as funções serverless em `api/`. O `tsconfig.json` confere só os arquivos já convertidos.
 
 ## Executar localmente
 
@@ -76,6 +80,7 @@ Para validar o projeto:
 ```bash
 npm test
 npm run lint
+npm run typecheck
 npm run build
 ```
 

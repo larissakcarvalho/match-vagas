@@ -8,7 +8,7 @@
 // contada à parte. A comparação usa o equivalente mensal do maior valor
 // informado, na moeda da própria vaga (sem conversão inventada).
 
-import { normalizeText } from './skills.js'
+import { normalizeText } from './skills.ts'
 
 export const MODALITY_OPTIONS = [
   { value: 'all', label: 'Qualquer modalidade' },
