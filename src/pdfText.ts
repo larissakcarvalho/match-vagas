@@ -14,12 +14,8 @@ async function loadPdfjs(): Promise<PdfjsModule> {
   if (!pdfjsPromise) {
     pdfjsPromise = (async () => {
       let pdfjs: PdfjsModule
-      let worker: { default: string }
       try {
-        ;[pdfjs, worker] = await Promise.all([
-          import('pdfjs-dist/legacy/build/pdf.mjs'),
-          import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'),
-        ])
+        pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
       } catch (error) {
         // Chunk do pdf.js sumiu (deploy novo com a página antiga
         // aberta) ou a rede falhou: limpa a promessa para uma próxima
@@ -28,7 +24,11 @@ async function loadPdfjs(): Promise<PdfjsModule> {
         pdfjsPromise = null
         throw createChunkLoadError(error)
       }
-      pdfjs.GlobalWorkerOptions.workerSrc = worker.default
+      // O worker é servido da própria origem em /pdf.worker.min.mjs,
+      // copiado do pdfjs-dist instalado no prebuild (ver
+      // scripts/copy-pdf-worker.mjs) — mesma versão da biblioteca,
+      // sem depender de import especial do bundler.
+      pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs'
       return pdfjs
     })()
   }

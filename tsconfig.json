@@ -43,7 +43,6 @@
     "app/**/*.tsx",
     "src/**/*.ts",
     "src/**/*.tsx",
-    "api/**/*.ts",
     "next.config.ts",
     "next-env.d.ts",
     ".next/types/**/*.ts",
