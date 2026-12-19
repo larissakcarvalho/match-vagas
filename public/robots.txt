@@ -1,5 +1,5 @@
-# Match Vagas: página única pública; as funções /api/ são só para o
-# próprio app buscar vagas e não precisam ser indexadas.
+# Match Vagas: páginas públicas indexáveis; /api/ é só para o próprio
+# app buscar vagas e não precisa ser indexado.
 User-agent: *
 Allow: /
 Disallow: /api/
