@@ -3696,3 +3696,274 @@ textarea {
   font-size: 20px;
   cursor: pointer;
 }
+
+/* ===== Correções rápidas da auditoria visual/UX (itens 1–5, 9–10) =====
+   Camada final, como o restante do arquivo: regras aqui vencem as
+   anteriores de mesmo seletor pela cascata. */
+
+/* Item 1 — contadores nas abas: selo violeta discreto; parada pede
+   atenção em âmbar, mas o significado também está no nome acessível
+   do botão (nunca só cor). */
+.tab-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tab-badge {
+  display: inline-grid;
+  min-width: 22px;
+  min-height: 22px;
+  place-items: center;
+  padding: 1px 7px;
+  border: 1px solid #5b4a8f;
+  border-radius: 999px;
+  background: #2e2650;
+  color: #e9e2fb;
+  font-size: 12.5px;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.tab-active .tab-badge {
+  border-color: rgb(255 255 255 / 0.45);
+  background: rgb(255 255 255 / 0.18);
+  color: #fff;
+}
+
+.tab-badge-attention {
+  border-color: #8a6a2f;
+  background: #3d2a10;
+  color: #ffc98a;
+}
+
+.tab-active .tab-badge-attention {
+  border-color: #f2c879;
+  background: #3d2a10;
+  color: #ffc98a;
+}
+
+/* Item 2 — fade na borda das abas roláveis: indica que há mais abas à
+   direita no celular. O respiro no fim da lista deixa a última aba
+   rolar para fora do fade ao chegar nela. */
+@media (max-width: 1023px) {
+  .main-nav {
+    mask-image: linear-gradient(
+      to right,
+      #000 calc(100% - 40px),
+      transparent 100%
+    );
+    -webkit-mask-image: linear-gradient(
+      to right,
+      #000 calc(100% - 40px),
+      transparent 100%
+    );
+  }
+
+  .tab-list {
+    padding-right: 40px;
+  }
+}
+
+/* Item 2 — ícone desenhado de acessibilidade no mesmo tamanho dos
+   outros ícones de botão. */
+.accessibility-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.accessibility-toggle .icon {
+  width: 19px;
+  height: 19px;
+  flex: 0 0 auto;
+}
+
+/* Item 3 — tipografia mínima: texto de confiança e metadados nunca
+   abaixo de 12,5px. Rótulos decorativos (eyebrow) sobem para 12px. */
+.job-search-disclaimer,
+.online-search-safety,
+.hero-source-note,
+.save-indicator,
+.search-tags-label,
+.search-tags-hint,
+.suggestion-reasons,
+.empty-state p,
+.search-empty-state p,
+.job-source,
+.job-open-link,
+.match-unknown,
+.online-search-field,
+.footer {
+  font-size: 12.5px;
+}
+
+.eyebrow {
+  font-size: 12px;
+}
+
+.job-tag,
+.status-pill,
+.filter-count,
+.job-result-topline time,
+.source-status {
+  font-size: 12.5px;
+}
+
+.filter-count {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+}
+
+.status-pill {
+  min-height: 28px;
+  padding: 2px 10px;
+}
+
+/* Item 3 — alvos de toque de 44px nos controles que estavam abaixo:
+   remover tag sugerida, editar/excluir e botões de filtro. A regra
+   global de button já dava a altura; aqui entram largura e os casos
+   em que camadas anteriores reduziam o alvo. */
+.search-tag-remove {
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+}
+
+.search-tag-button {
+  min-height: 44px;
+}
+
+.icon-button {
+  width: 44px;
+  height: 44px;
+}
+
+.filter-button {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .filter-button {
+    min-height: 44px;
+  }
+
+  .status-pill {
+    font-size: 12.5px;
+  }
+}
+
+/* Item 4 — selos de prova do hero e lista de fontes recolhível, na
+   identidade grafite+violeta com profundidade (vidro sobre o fundo). */
+.hero-proof-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hero-proof-list li {
+  padding: 7px 12px;
+  border: 1px solid #5b4a8f;
+  border-radius: 999px;
+  background:
+    linear-gradient(135deg, rgb(139 92 246 / 0.22), rgb(139 92 246 / 0.06)),
+    var(--surface-elevated);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.28);
+  color: #e9e2fb;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.hero-sources-details {
+  margin-top: 14px;
+}
+
+.hero-sources-details summary {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  color: #c4b0f5;
+  font-weight: 700;
+}
+
+.hero-sources-details summary:hover {
+  color: #e9e2fb;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.hero-sources-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hero-sources-list li {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-inset);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+/* Item 5 — ações dos estados vazios lado a lado, quebrando no celular. */
+.empty-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.empty-state-compact {
+  min-height: 0;
+  margin: 0 0 28px;
+  padding: 28px 20px;
+  border: 1px dashed #453a6e;
+  border-radius: 16px;
+  background: var(--surface-inset);
+}
+
+/* Item 10 — seletor de status direto no cartão de candidatura. */
+.application-status-control {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.application-status-control select {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #453a6e;
+  border-radius: 10px;
+  background: var(--surface-inset);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.application-status-control select:hover {
+  border-color: #6d5aa8;
+}
