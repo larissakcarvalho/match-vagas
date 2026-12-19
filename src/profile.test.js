@@ -6,7 +6,7 @@ import {
   parseProfileList,
   PROFILE_STORAGE_KEY,
   saveProfile,
-} from './profile.js'
+} from './profile.ts'
 
 test('parses comma, semicolon and newline separated lists', () => {
   assert.deepEqual(parseProfileList('React, Node.js; MySQL\nJWT'), [

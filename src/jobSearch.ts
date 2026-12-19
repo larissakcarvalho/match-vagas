@@ -359,7 +359,7 @@ export function parseWeWorkRemotelyFeed(
 
 // A Adzuna Brasil é a fonte com vagas locais (presenciais/híbridas também),
 // então ela não marca tudo como remoto: a modalidade é inferida do texto e
-// refinada depois por classifyJobModality (jobFilters.js). Empresa ausente
+// refinada depois por classifyJobModality (jobFilters.ts). Empresa ausente
 // vira "Empresa não informada" porque normalizeJob exige empresa.
 export function parseAdzunaJobs(payload: RawPayload): Job[] {
   if (!Array.isArray(payload?.results)) {

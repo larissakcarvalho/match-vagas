@@ -1,4 +1,4 @@
-import { suggestSearchTags } from './searchTags.js'
+import { suggestSearchTags } from './searchTags.ts'
 
 // Fluxo unificado currículo → busca: quando a pessoa confirma as
 // habilidades lidas do currículo ou importadas do LinkedIn, o app já

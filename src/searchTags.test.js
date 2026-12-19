@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { suggestSearchTags } from './searchTags.js'
+import { suggestSearchTags } from './searchTags.ts'
 
 test('suggests desired roles first, then role + main tech, then techs', () => {
   const tags = suggestSearchTags({

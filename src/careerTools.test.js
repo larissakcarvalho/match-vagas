@@ -6,7 +6,7 @@ import {
   createApplication,
   ensureApplicationEvents,
   isValidApplication,
-} from './applications.js'
+} from './applications.ts'
 import {
   applicationsToCsv,
   buildCoverLetter,

@@ -11,7 +11,7 @@ import {
   normalizeResumeReference,
   suggestSkillsFromText,
   validateResumeFile,
-} from './resume.js'
+} from './resume.ts'
 
 const pdfFile = {
   name: 'curriculo-larissa.pdf',

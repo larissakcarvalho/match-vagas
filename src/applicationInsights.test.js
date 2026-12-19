@@ -3,7 +3,7 @@ import test from 'node:test'
 import {
   getSearchStats,
   getStaleApplications,
-} from './applicationInsights.js'
+} from './applicationInsights.ts'
 
 const NOW = new Date('2026-12-16T12:00:00Z')
 

@@ -5,7 +5,7 @@ import {
   MAX_COMPARE_JOBS,
   pruneCompareSelection,
   toggleCompareSelection,
-} from './compare.js'
+} from './compare.ts'
 
 test('seleciona e desseleciona vagas para comparar', () => {
   const added = toggleCompareSelection([], 'vaga-1')

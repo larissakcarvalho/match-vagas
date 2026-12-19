@@ -23,14 +23,14 @@ import {
   getDashboardStats,
   loadApplications,
   saveApplications,
-} from './applications.js'
+} from './applications.ts'
 import { searchJobs } from './jobSearch.ts'
 import {
   getProfileSkillLabel,
   loadProfile,
   parseProfileList,
   saveProfile,
-} from './profile.js'
+} from './profile.ts'
 import { MATCH_LEVELS, matchJob } from './match.ts'
 import {
   countHighMatches,
@@ -42,7 +42,7 @@ import {
   normalizeLinkedInUrl,
   parseLinkedInImportFiles,
   suggestFromLinkedInImport,
-} from './linkedin.js'
+} from './linkedin.ts'
 import {
   createResumeMeta,
   createResumeReference,
@@ -51,15 +51,15 @@ import {
   RESUME_ACCEPT,
   RESUME_FORMAT_LABELS,
   suggestSkillsFromText,
-} from './resume.js'
-import { extractResumeText } from './resumeText.js'
+} from './resume.ts'
+import { extractResumeText } from './resumeText.ts'
 import {
   deleteResumeFile,
   loadResumeFile,
   saveResumeFile,
-} from './resumeStorage.js'
+} from './resumeStorage.ts'
 import { getSkillLabel, SKILLS } from './skills.ts'
-import { suggestSearchTags } from './searchTags.js'
+import { suggestSearchTags } from './searchTags.ts'
 import { decideAutoSearch } from './autoSearch.js'
 import { DEFAULT_TAB, hashForTab, nextTabId, tabFromHash, TABS } from './tabs.js'
 import {
@@ -70,24 +70,24 @@ import {
   PENDING_RESUME_READ_FLAG,
   readSessionFlag,
   writeSessionFlag,
-} from './chunkReload.js'
-import { partitionRelatedJobs } from './relatedJobs.js'
+} from './chunkReload.ts'
+import { partitionRelatedJobs } from './relatedJobs.ts'
 import {
   buildStudyPlan,
   parseStudyPlanSnapshot,
   serializeStudyPlanSnapshot,
   STUDY_PLAN_STORAGE_KEY,
   summarizeStudyMatches,
-} from './studyPlan.js'
+} from './studyPlan.ts'
 import {
   describeCompareSelection,
   pruneCompareSelection,
   toggleCompareSelection,
-} from './compare.js'
+} from './compare.ts'
 import {
   getSearchStats,
   getStaleApplications,
-} from './applicationInsights.js'
+} from './applicationInsights.ts'
 import {
   classifyJobModality,
   filterJobs,
@@ -95,7 +95,7 @@ import {
   groupDuplicateJobs,
   MODALITY_LABELS,
   MODALITY_OPTIONS,
-} from './jobFilters.js'
+} from './jobFilters.ts'
 import {
   backupFileName,
   base64ToBytes,
@@ -126,7 +126,7 @@ import {
 import './App.css'
 
 // Filtros rápidos da lista de candidaturas (agrupam os status de
-// applications.js: "Enviadas" é só applied, "Encerradas" é closed etc.).
+// applications.ts: "Enviadas" é só applied, "Encerradas" é closed etc.).
 const FILTERS = [
   { id: 'all', label: 'Todas' },
   { id: 'saved', label: 'Para me candidatar' },

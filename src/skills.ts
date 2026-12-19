@@ -1,7 +1,7 @@
 // ATENÇÃO ao editar: o `id` de cada habilidade é gravado no perfil salvo no
 // navegador (localStorage) e usado nas comparações — renomear um id órfã as
 // habilidades já salvas. Rótulo e apelidos podem mudar livremente. A
-// `category` agrupa por área e é o que relatedJobs.js usa para sugerir vaga
+// `category` agrupa por área e é o que relatedJobs.ts usa para sugerir vaga
 // de habilidade vizinha (ex.: perfil React, vaga Vue, ambas Frontend).
 // Dicionário de habilidades reconhecidas nas vagas e no perfil.
 // Cada habilidade tem um id estável, um rótulo para exibição e apelidos
