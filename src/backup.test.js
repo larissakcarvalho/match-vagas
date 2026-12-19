@@ -9,7 +9,7 @@ import {
   createBackup,
   parseBackup,
   serializeBackup,
-} from './backup.js'
+} from './backup.ts'
 
 const application = {
   id: 'vaga-1',

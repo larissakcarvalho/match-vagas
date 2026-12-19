@@ -15,7 +15,7 @@ import {
   markNewJobs,
   parseSeenJobsState,
   parseWeeklyGoal,
-} from './careerTools.js'
+} from './careerTools.ts'
 
 const profile = {
   skills: ['react', 'nodejs', 'mysql'],

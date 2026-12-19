@@ -166,7 +166,7 @@ export function addApplicationNote(
   )
 }
 
-// Exportada para o backup (backup.js) validar registros importados com a
+// Exportada para o backup (backup.ts) validar registros importados com a
 // mesma regra usada ao carregar os dados salvos.
 export function isValidApplication(
   application: unknown,
