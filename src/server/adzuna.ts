@@ -1,5 +1,6 @@
-// Proxy serverless da Adzuna Brasil (função em api/, executada na Vercel
-// em produção e pelo plugin do vite.config.js em desenvolvimento).
+// Proxy da Adzuna Brasil no servidor (route handler do Next em
+// app/api/adzuna/route.ts, que adapta a requisição para este handler;
+// os testes chamam o handler direto, sem rede).
 //
 // Por que existe: a Adzuna exige app_id/app_key, e chave secreta nunca pode
 // ir para o navegador (qualquer pessoa a leria no código da página e
@@ -10,10 +11,10 @@
 const ADZUNA_API_URL = 'https://api.adzuna.com/v1/api/jobs/br/search/1'
 const REQUEST_TIMEOUT = 12000
 
-// Requisição/resposta no formato mínimo que o handler usa. Na Vercel e
-// no middleware do Vite são os objetos do Node (IncomingMessage e
-// ServerResponse), que satisfazem estes tipos; declarar o mínimo aqui
-// evita depender de @types/node ou @vercel/node só para tipar a função.
+// Requisição/resposta no formato mínimo que o handler usa. O adaptador
+// do Next (src/server/nextRoute.ts) e os testes satisfazem estes tipos;
+// declarar o mínimo aqui evita depender de tipos de framework só para
+// tipar a função.
 export interface ApiRequest {
   method?: string
   url?: string

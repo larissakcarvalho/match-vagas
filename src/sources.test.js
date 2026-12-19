@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { handleSourcesRequest } from '../api/sources.ts'
+import { handleSourcesRequest } from './server/sources.ts'
 
 function createResponse() {
   return {

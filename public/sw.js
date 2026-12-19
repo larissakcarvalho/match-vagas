@@ -1,13 +1,19 @@
 // Service worker do Match Vagas (PWA).
 //
 // Estratégia pensada para nunca servir versão velha do app:
-// - Navegação (HTML): rede primeiro; o cache só entra se estiver offline.
-// - Arquivos com hash no nome (/assets/...): cache primeiro, porque o
-//   nome muda a cada deploy — um chunk antigo nunca é servido para uma
-//   página nova, e o bug de "chunk 404 após deploy" não volta.
+// - Navegação (HTML): rede primeiro, guardando cópia da página visitada;
+//   o cache só entra se estiver offline (a página pedida, ou o app em
+//   /app, ou a página inicial, nessa ordem).
+// - Arquivos com hash no nome (/_next/static/... no Next; /assets/...
+//   era o caminho no Vite): cache primeiro, porque o nome muda a cada
+//   deploy — um chunk antigo nunca é servido para uma página nova, e o
+//   bug de "chunk 404 após deploy" não volta.
 // - Todo o resto (APIs de vagas, /api/...): só rede, sem cache.
+//
+// O nome do cache subiu para v2 na migração para o Next: ao ativar, o
+// cache antigo (com o HTML do Vite guardado em '/') é apagado.
 
-const CACHE_NAME = 'match-vagas-v1'
+const CACHE_NAME = 'match-vagas-v2'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting())
@@ -40,15 +46,27 @@ self.addEventListener('fetch', (event) => {
       fetch(request)
         .then((response) => {
           const copy = response.clone()
-          caches.open(CACHE_NAME).then((cache) => cache.put('/', copy))
+          caches
+            .open(CACHE_NAME)
+            .then((cache) => cache.put(url.pathname, copy))
           return response
         })
-        .catch(() => caches.match('/')),
+        .catch(async () => {
+          const cache = await caches.open(CACHE_NAME)
+          return (
+            (await cache.match(url.pathname)) ??
+            (await cache.match('/app')) ??
+            (await cache.match('/'))
+          )
+        }),
     )
     return
   }
 
-  if (url.pathname.startsWith('/assets/')) {
+  if (
+    url.pathname.startsWith('/_next/static/') ||
+    url.pathname.startsWith('/assets/')
+  ) {
     event.respondWith(
       caches.match(request).then(
         (cached) =>

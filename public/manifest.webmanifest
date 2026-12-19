@@ -3,7 +3,7 @@
   "short_name": "Match Vagas",
   "description": "Busque vagas, veja a compatibilidade com seu currículo e acompanhe suas candidaturas.",
   "lang": "pt-BR",
-  "start_url": "/",
+  "start_url": "/app",
   "scope": "/",
   "display": "standalone",
   "background_color": "#12101a",

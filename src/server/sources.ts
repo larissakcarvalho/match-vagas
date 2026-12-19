@@ -3,9 +3,10 @@
 // sem chave e sem receber dados da pessoa usuária.
 const REQUEST_TIMEOUT = 12000
 
-// Requisição/resposta no formato mínimo que o handler usa (objetos do
-// Node na Vercel e no middleware do Vite). Declarar o mínimo aqui evita
-// depender de @types/node ou @vercel/node só para tipar a função.
+// Requisição/resposta no formato mínimo que o handler usa. O adaptador
+// do Next (src/server/nextRoute.ts) e os testes satisfazem estes tipos;
+// declarar o mínimo aqui evita depender de tipos de framework só para
+// tipar a função.
 export interface ApiRequest {
   method?: string
   url?: string
@@ -83,7 +84,7 @@ function respond(response: ApiResponse, status: number, payload: unknown): void 
  * Trata GET /api/sources?source=<chave da allowlist>.
  *
  * `fetcher` é injetável para os testes. Mesmo contrato de erros do
- * api/adzuna.ts: 400 fonte desconhecida, 503 backend sem fetch, 502 fonte
+ * src/server/adzuna.ts: 400 fonte desconhecida, 503 backend sem fetch, 502 fonte
  * falhou/respondeu formato inesperado, 504 timeout. A validação do payload
  * acontece antes de repassar, então o navegador só recebe dado no formato
  * que o adaptador correspondente em src/jobSearch.ts sabe ler.
