@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildStudyPlan } from './studyPlan.js'
+import {
+  buildStudyPlan,
+  parseStudyPlanSnapshot,
+  serializeStudyPlanSnapshot,
+  summarizeStudyMatches,
+} from './studyPlan.js'
 
 function match({ score, have = [], missing = [], required, roleBonus = false }) {
   return {
@@ -42,4 +47,40 @@ test('conta vagas que subiriam de faixa com a habilidade', () => {
 test('sem vagas comparáveis, plano vazio', () => {
   assert.deepEqual(buildStudyPlan([]), [])
   assert.deepEqual(buildStudyPlan([match({ score: null })]), [])
+})
+
+test('contexto distingue busca sem dados de busca sem faltas', () => {
+  const summary = summarizeStudyMatches([
+    match({ score: null }),
+    match({ score: 100, have: ['react'] }),
+    match({ score: 50, have: ['react'], missing: ['typescript'] }),
+  ])
+  assert.deepEqual(summary, {
+    analyzedCount: 3,
+    comparableCount: 2,
+    withMissingCount: 1,
+  })
+})
+
+test('cópia do plano sobrevive ao recarregar, mas não a troca de perfil', () => {
+  const plan = buildStudyPlan([
+    match({ score: 50, have: ['react'], missing: ['typescript'] }),
+  ])
+  const serialized = serializeStudyPlanSnapshot({
+    plan,
+    skills: ['react', 'node'],
+    savedAt: '2026-12-19T12:00:00.000Z',
+  })
+
+  const restored = parseStudyPlanSnapshot(serialized, ['node', 'react'])
+  assert.equal(restored.plan[0].skillId, 'typescript')
+  assert.equal(restored.savedAt, '2026-12-19T12:00:00.000Z')
+
+  // Perfil mudou: a cópia antiga não pode fingir ser o plano atual.
+  assert.equal(parseStudyPlanSnapshot(serialized, ['react']), null)
+  assert.equal(parseStudyPlanSnapshot('não é json', ['react']), null)
+  assert.equal(
+    serializeStudyPlanSnapshot({ plan: [], skills: [], savedAt: 'x' }),
+    null,
+  )
 })

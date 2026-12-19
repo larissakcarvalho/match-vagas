@@ -31,7 +31,7 @@ import {
   parseProfileList,
   saveProfile,
 } from './profile.js'
-import { matchJob } from './match.js'
+import { MATCH_LEVELS, matchJob } from './match.js'
 import {
   countHighMatches,
   filterByMinScore,
@@ -72,7 +72,18 @@ import {
   writeSessionFlag,
 } from './chunkReload.js'
 import { partitionRelatedJobs } from './relatedJobs.js'
-import { buildStudyPlan } from './studyPlan.js'
+import {
+  buildStudyPlan,
+  parseStudyPlanSnapshot,
+  serializeStudyPlanSnapshot,
+  STUDY_PLAN_STORAGE_KEY,
+  summarizeStudyMatches,
+} from './studyPlan.js'
+import {
+  describeCompareSelection,
+  pruneCompareSelection,
+  toggleCompareSelection,
+} from './compare.js'
 import {
   getSearchStats,
   getStaleApplications,
@@ -408,6 +419,7 @@ function JobResultCard({
   isNew = false,
   onCoverLetter,
   compareSelected = false,
+  compareCount = 0,
   onToggleCompare,
 }) {
   return (
@@ -499,7 +511,9 @@ function JobResultCard({
           onClick={() => onToggleCompare(job)}
           type="button"
         >
-          {compareSelected ? 'Na comparação ✓' : 'Comparar'}
+          {compareSelected
+            ? `Na comparação ✓ (${compareCount}/3)`
+            : 'Comparar'}
         </button>
       </div>
     </article>
@@ -795,6 +809,16 @@ function App() {
   const [newJobsCount, setNewJobsCount] = useState(0)
   const [compareIds, setCompareIds] = useState([])
   const [compareMessage, setCompareMessage] = useState('')
+  const compareSectionRef = useRef(null)
+  // Cópia do último plano de estudos calculado: sem ela, recarregar a
+  // página apagava o plano até a próxima busca terminar.
+  const [initialStudyPlanSnapshot] = useState(() => {
+    try {
+      return window.localStorage.getItem(STUDY_PLAN_STORAGE_KEY)
+    } catch {
+      return null
+    }
+  })
   const [toolPanel, setToolPanel] = useState(null)
   const [coverLetterText, setCoverLetterText] = useState('')
   const [copyMessage, setCopyMessage] = useState('')
@@ -1043,12 +1067,55 @@ function App() {
   const { primary: primaryJobs, suggestions: relatedJobs } = hasProfile
     ? partitionRelatedJobs(filteredJobs, (job) => jobMatches.get(job.id), profile)
     : { primary: filteredJobs, suggestions: [] }
-  const studyPlan = hasProfile
-    ? buildStudyPlan([
-        ...jobMatches.values(),
-        ...applicationMatches.values(),
-      ])
+  const studyMatches = hasProfile
+    ? [...jobMatches.values(), ...applicationMatches.values()]
     : []
+  const studyPlan = useMemo(
+    () => (hasProfile ? buildStudyPlan(studyMatches) : []),
+    // studyMatches é remontado a cada renderização; os mapas são a fonte.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [hasProfile, jobMatches, applicationMatches],
+  )
+  const studySummary = summarizeStudyMatches(studyMatches)
+  // Sem busca nesta sessão, mostra a cópia da última análise (marcada como
+  // antiga na tela) em vez de um vazio que parece erro.
+  const savedStudyPlan =
+    hasProfile && studyPlan.length === 0
+      ? parseStudyPlanSnapshot(initialStudyPlanSnapshot, profile.skills)
+      : null
+  const displayedStudyPlan =
+    studyPlan.length > 0 ? studyPlan : (savedStudyPlan?.plan ?? [])
+  const studyPlanMaxJobCount = Math.max(
+    1,
+    ...displayedStudyPlan.map((item) => item.jobCount),
+  )
+  // Guarda a cópia do plano recém-calculado para a próxima visita. Só o
+  // resumo agregado fica no navegador; nenhuma vaga/currículo é salvo aqui.
+  useEffect(() => {
+    if (studyPlan.length === 0) return
+    const serialized = serializeStudyPlanSnapshot({
+      plan: studyPlan,
+      skills: profile.skills,
+      savedAt: new Date().toISOString(),
+    })
+    if (!serialized) return
+    // Compara sem a data: o plano é recalculado a cada renderização e
+    // salvar de novo com horário novo criaria um ciclo de atualização.
+    const previous = parseStudyPlanSnapshot(initialStudyPlanSnapshot, profile.skills)
+    if (
+      previous &&
+      JSON.stringify(previous.plan) === JSON.stringify(studyPlan)
+    ) {
+      return
+    }
+    try {
+      window.localStorage.setItem(STUDY_PLAN_STORAGE_KEY, serialized)
+    } catch {
+      // Sem espaço/permissão de armazenamento, o plano da sessão continua
+      // funcionando; só a cópia para a próxima visita não é guardada.
+    }
+  }, [studyPlan, profile.skills, initialStudyPlanSnapshot])
+
   const staleApplications = getStaleApplications(applications)
   const staleById = new Map(
     staleApplications.map((item) => [item.application.id, item]),
@@ -1721,7 +1788,12 @@ function App() {
         ),
       )
       setNewJobsCount(newCount)
-      setCompareIds([])
+      // A seleção de comparação sobrevive à nova busca quando as vagas
+      // continuam nos resultados; apagar tudo fazia o comparador parecer
+      // quebrado. O que saiu dos resultados é removido da seleção.
+      setCompareIds((current) =>
+        pruneCompareSelection(current, result.jobs),
+      )
       setJobResults(result.jobs)
       setJobSources(result.sources)
     } catch (error) {
@@ -1825,21 +1897,23 @@ function App() {
   }
 
   // Comparação lado a lado limitada a poucas vagas: comparar muitas de uma
-  // vez não ajuda a decidir e estoura a largura da tela.
+  // vez não ajuda a decidir e estoura a largura da tela. A barra fixa de
+  // comparação (e não só o botão do cartão) mostra o efeito do clique,
+  // porque o painel fica depois de todos os resultados.
   function handleToggleCompare(job) {
-    setCompareMessage('')
-    setCompareIds((current) => {
-      if (current.includes(job.id)) {
-        return current.filter((id) => id !== job.id)
-      }
-      if (current.length >= 3) {
-        setCompareMessage(
-          'Você já selecionou 3 vagas para comparar. Remova uma para trocar.',
-        )
-        return current
-      }
-      return [...current, job.id]
+    const result = toggleCompareSelection(compareIds, job.id)
+    setCompareIds(result.compareIds)
+    setCompareMessage(result.message)
+  }
+
+  function scrollToComparePanel() {
+    compareSectionRef.current?.scrollIntoView({
+      behavior: accessibility.reduceMotion ? 'auto' : 'smooth',
+      block: 'start',
     })
+    compareSectionRef.current
+      ?.querySelector('[data-compare-heading]')
+      ?.focus({ preventScroll: true })
   }
 
   function openCoverLetter(jobLike, match) {
@@ -2441,6 +2515,61 @@ function App() {
             </p>
           )}
 
+          {/* Barra fixa do comparador: o painel fica depois de todos os
+              resultados, então sem esta barra o clique em "Comparar"
+              parecia não fazer nada. Ela diz quantas vagas já foram
+              escolhidas, o que falta e leva ao painel. */}
+          {compareJobs.length > 0 && (
+            <div className="compare-bar" role="region" aria-label="Comparação de vagas">
+              <p aria-live="polite" className="compare-bar-text" role="status">
+                <strong>Comparador:</strong>{' '}
+                {describeCompareSelection(compareJobs.length)}
+              </p>
+              <ul className="compare-bar-list">
+                {compareJobs.map((job) => (
+                  <li key={job.id}>
+                    <span>
+                      {job.title} · {job.company}
+                    </span>
+                    <button
+                      aria-label={`Remover ${job.title} da comparação`}
+                      className="compare-bar-remove"
+                      onClick={() => handleToggleCompare(job)}
+                      type="button"
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <div className="compare-bar-actions">
+                {compareJobs.length >= 2 ? (
+                  <button
+                    className="job-track-button"
+                    onClick={scrollToComparePanel}
+                    type="button"
+                  >
+                    Ver comparação lado a lado
+                  </button>
+                ) : (
+                  <span className="compare-bar-hint">
+                    Toque em “Comparar” em outra vaga para liberar o painel.
+                  </span>
+                )}
+                <button
+                  className="job-secondary-button"
+                  onClick={() => {
+                    setCompareIds([])
+                    setCompareMessage('')
+                  }}
+                  type="button"
+                >
+                  Limpar
+                </button>
+              </div>
+            </div>
+          )}
+
           {!isSearching && jobResults.length > 0 && (
             <div className="job-filters">
               <label className="match-control-field" htmlFor="job-modality">
@@ -2545,6 +2674,7 @@ function App() {
               <div className="job-results-grid">
                 {visibleJobs.slice(0, visibleJobCount).map((job) => (
                   <JobResultCard
+                    compareCount={compareIds.length}
                     compareSelected={compareIds.includes(job.id)}
                     isNew={newJobIds.has(jobIdentity(job))}
                     job={job}
@@ -2650,7 +2780,8 @@ function App() {
                       .slice(0, visibleRelatedCount)
                       .map(({ item: job, match, reasons }) => (
                         <JobResultCard
-                          compareSelected={compareIds.includes(job.id)}
+                          compareCount={compareIds.length}
+                    compareSelected={compareIds.includes(job.id)}
                           isNew={newJobIds.has(jobIdentity(job))}
                           job={job}
                           key={job.id}
@@ -2679,15 +2810,27 @@ function App() {
           )}
 
           {compareJobs.length >= 2 && (
-            <div className="compare-section">
+            <div
+              className="compare-section"
+              id="comparacao"
+              ref={compareSectionRef}
+            >
               <div className="related-jobs-heading">
                 <div>
-                  <h3>Comparando {compareJobs.length} vagas</h3>
-                  <p>Nota, salário, modalidade e habilidades lado a lado.</p>
+                  <h3 data-compare-heading tabIndex={-1}>
+                    Comparando {compareJobs.length} vagas
+                  </h3>
+                  <p>
+                    Compatibilidade, salário, modalidade e habilidades lado a
+                    lado. No celular, arraste a tabela para o lado.
+                  </p>
                 </div>
                 <button
                   className="related-jobs-toggle"
-                  onClick={() => setCompareIds([])}
+                  onClick={() => {
+                    setCompareIds([])
+                    setCompareMessage('')
+                  }}
                   type="button"
                 >
                   Limpar comparação
@@ -2702,6 +2845,14 @@ function App() {
                         <th key={job.id} scope="col">
                           {job.title}
                           <span className="compare-company">{job.company}</span>
+                          <button
+                            aria-label={`Remover ${job.title} da comparação`}
+                            className="compare-remove-button"
+                            onClick={() => handleToggleCompare(job)}
+                            type="button"
+                          >
+                            Remover
+                          </button>
                         </th>
                       ))}
                     </tr>
@@ -2713,9 +2864,20 @@ function App() {
                         const match = jobMatches.get(job.id)
                         return (
                           <td key={job.id}>
-                            {match && match.score !== null
-                              ? `${match.score}%`
-                              : 'Sem dados'}
+                            {match && match.score !== null ? (
+                              <>
+                                <strong className="compare-score">
+                                  {match.score}%
+                                </strong>{' '}
+                                <span className="compare-level">
+                                  {MATCH_LEVELS[match.level]}
+                                </span>
+                              </>
+                            ) : hasProfile ? (
+                              'Sem dados para comparar'
+                            ) : (
+                              'Preencha Meu perfil para ver a nota'
+                            )}
                           </td>
                         )
                       })}
@@ -2741,32 +2903,71 @@ function App() {
                       ))}
                     </tr>
                     <tr>
-                      <th scope="row">Fonte</th>
-                      {compareJobs.map((job) => (
-                        <td key={job.id}>
-                          <a
-                            href={job.sourceUrl}
-                            rel="noopener noreferrer"
-                            target="_blank"
-                          >
-                            {job.sourceName}
-                          </a>
-                        </td>
-                      ))}
-                    </tr>
-                    <tr>
                       <th scope="row">Você tem</th>
-                      {compareJobs.map((job) => (
-                        <td key={job.id}>
-                          {jobMatches.get(job.id)?.have.join(', ') || '—'}
-                        </td>
-                      ))}
+                      {compareJobs.map((job) => {
+                        const have = jobMatches.get(job.id)?.have ?? []
+                        return (
+                          <td key={job.id}>
+                            {have.length > 0 ? (
+                              <span className="compare-chips">
+                                {have.map((skill) => (
+                                  <span className="compare-chip have" key={skill}>
+                                    {skill}
+                                  </span>
+                                ))}
+                              </span>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                        )
+                      })}
                     </tr>
                     <tr>
                       <th scope="row">Falta</th>
+                      {compareJobs.map((job) => {
+                        const missing = jobMatches.get(job.id)?.missing ?? []
+                        return (
+                          <td key={job.id}>
+                            {missing.length > 0 ? (
+                              <span className="compare-chips">
+                                {missing.map((skill) => (
+                                  <span
+                                    className="compare-chip missing"
+                                    key={skill}
+                                  >
+                                    {skill}
+                                  </span>
+                                ))}
+                              </span>
+                            ) : (
+                              'Nada reconhecido faltando'
+                            )}
+                          </td>
+                        )
+                      })}
+                    </tr>
+                    <tr>
+                      <th scope="row">Próximo passo</th>
                       {compareJobs.map((job) => (
                         <td key={job.id}>
-                          {jobMatches.get(job.id)?.missing.join(', ') || '—'}
+                          <span className="compare-actions">
+                            <button
+                              className="job-track-button"
+                              onClick={() => openTrackJob(job)}
+                              type="button"
+                            >
+                              Acompanhar
+                            </button>
+                            <a
+                              className="job-open-link"
+                              href={job.sourceUrl}
+                              rel="noopener noreferrer"
+                              target="_blank"
+                            >
+                              Ver vaga no {job.sourceName}
+                            </a>
+                          </span>
                         </td>
                       ))}
                     </tr>
@@ -2774,12 +2975,6 @@ function App() {
                 </table>
               </div>
             </div>
-          )}
-          {compareJobs.length === 1 && (
-            <p aria-live="polite" className="compare-message" role="status">
-              Selecione mais uma vaga no botão “Comparar” para ver lado a
-              lado.
-            </p>
           )}
 
           <p className="online-search-safety">
@@ -3471,7 +3666,7 @@ function App() {
           </div>
         </div>
 
-      {hasProfile && studyPlan.length > 0 && (
+      {hasProfile && displayedStudyPlan.length > 0 && (
         <section aria-labelledby="study-plan-title" className="study-plan-section" id="plano-de-estudos">
           <div className="section-heading">
             <div>
@@ -3480,30 +3675,89 @@ function App() {
                 O que estudar para destravar mais vagas
               </h2>
               <p className="section-description">
-                Habilidades que mais faltam nas vagas desta busca e nas suas
-                candidaturas, ordenadas pelo impacto na compatibilidade.
+                {studyPlan.length > 0 ? (
+                  <>
+                    Baseado em {jobMatches.size}{' '}
+                    {jobMatches.size === 1
+                      ? 'vaga da busca atual'
+                      : 'vagas da busca atual'}{' '}
+                    e {applicationMatches.size}{' '}
+                    {applicationMatches.size === 1
+                      ? 'candidatura acompanhada'
+                      : 'candidaturas acompanhadas'}
+                    , ordenado pelo impacto na compatibilidade.
+                  </>
+                ) : (
+                  <>
+                    Da sua última análise
+                    {savedStudyPlan?.savedAt
+                      ? ` em ${formatDate(savedStudyPlan.savedAt)}`
+                      : ''}
+                    . Faça uma nova busca para atualizar com as vagas de
+                    agora.
+                  </>
+                )}
               </p>
             </div>
           </div>
+          <p className="study-plan-first">
+            <strong>Comece por {displayedStudyPlan[0].label}:</strong> é a
+            habilidade que mais destrava vagas para o seu perfil agora.
+          </p>
           <ol className="study-plan-list">
-            {studyPlan.map((item) => (
+            {displayedStudyPlan.map((item, index) => (
               <li className="study-plan-item" key={item.skillId}>
-                <strong>{item.label}</strong>
-                <span>
-                  falta em {item.jobCount}{' '}
-                  {item.jobCount === 1 ? 'vaga' : 'vagas'}
-                  {item.unlockCount > 0 &&
-                    ` · subiria a faixa de compatibilidade em ${item.unlockCount} ${
-                      item.unlockCount === 1 ? 'vaga' : 'vagas'
-                    }`}
+                <span aria-hidden="true" className="study-plan-rank">
+                  {index + 1}
                 </span>
+                <div className="study-plan-item-body">
+                  <strong>{item.label}</strong>
+                  <span>
+                    falta em {item.jobCount}{' '}
+                    {item.jobCount === 1 ? 'vaga' : 'vagas'}
+                    {item.unlockCount > 0 &&
+                      ` · subiria a faixa de compatibilidade em ${item.unlockCount} ${
+                        item.unlockCount === 1 ? 'vaga' : 'vagas'
+                      }`}
+                  </span>
+                  {/* Barra só de apoio visual: o número ao lado diz o
+                      mesmo, para não depender de cor/comprimento. */}
+                  <span
+                    aria-hidden="true"
+                    className="study-plan-bar"
+                  >
+                    <span
+                      style={{
+                        width: `${Math.round(
+                          (item.jobCount / studyPlanMaxJobCount) * 100,
+                        )}%`,
+                      }}
+                    />
+                  </span>
+                </div>
               </li>
             ))}
           </ol>
+          <div className="study-plan-actions">
+            <button
+              className="job-track-button"
+              onClick={() => selectTab('buscar')}
+              type="button"
+            >
+              Buscar vagas e atualizar o plano
+            </button>
+            <button
+              className="job-secondary-button"
+              onClick={() => selectTab('perfil')}
+              type="button"
+            >
+              Já estudei: atualizar Meu perfil
+            </button>
+          </div>
         </section>
       )}
 
-        {(!hasProfile || studyPlan.length === 0) && (
+        {(!hasProfile || displayedStudyPlan.length === 0) && (
           <section aria-labelledby="study-plan-empty-title" className="study-plan-section">
             <div className="section-heading">
               <div>
@@ -3512,9 +3766,15 @@ function App() {
                   O que estudar para destravar mais vagas
                 </h2>
                 <p className="section-description">
-                  {hasProfile
-                    ? 'Faça uma busca de vagas para ver aqui as habilidades que mais faltam para você.'
-                    : 'Preencha seu perfil ou anexe seu currículo para ver aqui as habilidades que mais faltam para você.'}
+                  {!hasProfile
+                    ? 'Preencha seu perfil ou anexe seu currículo: o plano nasce das habilidades que faltam nas vagas para você.'
+                    : isSearching
+                      ? 'Buscando vagas agora. Assim que a busca terminar, as habilidades que mais faltam aparecem aqui.'
+                      : studySummary.analyzedCount === 0
+                        ? 'Ainda não há vagas analisadas nesta sessão. Faça uma busca e volte aqui: o plano mostra o que estudar primeiro e quantas vagas cada habilidade destrava.'
+                        : studySummary.comparableCount === 0
+                          ? `Analisamos ${studySummary.analyzedCount} ${studySummary.analyzedCount === 1 ? 'vaga' : 'vagas'}, mas nenhuma trouxe habilidade reconhecida para comparar com seu perfil. Tente outra busca, com cargos mais próximos da sua área.`
+                          : 'Boa notícia: nas vagas analisadas, nenhuma habilidade reconhecida está faltando no seu perfil. Faça uma nova busca para conferir outras vagas.'}
                 </p>
               </div>
             </div>
