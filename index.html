@@ -1,17 +1,24 @@
 <!-- Página única do Match Vagas: o React (src/main.tsx) monta tudo na
      div#root. As meta tags abaixo são o cartão de compartilhamento
-     (Open Graph/Twitter) e a instalação como PWA (manifest + theme-color);
-     não há conteúdo renderizado no servidor. -->
+     (Open Graph/Twitter), a indexação (canonical, robots, JSON-LD) e a
+     instalação como PWA (manifest + theme-color). O texto dentro da
+     div#root é o conteúdo institucional para quem indexa ou está sem
+     JavaScript; o React o substitui ao montar o app. A imagem de
+     compartilhamento é PNG 1200×630 porque SVG não renderiza na
+     maioria dos compartilhamentos. -->
 <!doctype html>
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Match Vagas — vagas que combinam com você</title>
     <meta
       name="description"
-      content="Organize suas oportunidades e acompanhe cada etapa da busca por emprego."
+      content="Busque vagas em 11 fontes públicas, veja a compatibilidade com seu perfil sem nota inventada e acompanhe suas candidaturas. Seus dados ficam só no seu navegador."
     />
     <meta name="author" content="Larissa Carvalho" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://match-vagas-tau.vercel.app/" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="pt_BR" />
     <meta property="og:site_name" content="Match Vagas" />
@@ -21,30 +28,102 @@
     />
     <meta
       property="og:description"
-      content="Organize suas oportunidades e acompanhe cada etapa da busca por emprego. Um projeto de Larissa Carvalho."
+      content="Busque vagas em 11 fontes públicas, veja a compatibilidade com seu perfil sem nota inventada e acompanhe suas candidaturas. Um projeto de Larissa Carvalho."
     />
-    <meta property="og:url" content="https://match-vagas-tau.vercel.app" />
+    <meta property="og:url" content="https://match-vagas-tau.vercel.app/" />
     <meta
       property="og:image"
-      content="https://match-vagas-tau.vercel.app/logo.svg"
+      content="https://match-vagas-tau.vercel.app/og-image.png"
     />
-    <meta name="twitter:card" content="summary" />
+    <meta
+      property="og:image:secure_url"
+      content="https://match-vagas-tau.vercel.app/og-image.png"
+    />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Match Vagas — vagas que combinam com você. Busque em 11 fontes, veja a compatibilidade com seu perfil e acompanhe suas candidaturas."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta
       name="twitter:title"
       content="Match Vagas — vagas que combinam com você"
     />
     <meta
       name="twitter:description"
-      content="Organize suas oportunidades e acompanhe cada etapa da busca por emprego. Um projeto de Larissa Carvalho."
+      content="Busque vagas em 11 fontes públicas, veja a compatibilidade com seu perfil sem nota inventada e acompanhe suas candidaturas. Um projeto de Larissa Carvalho."
+    />
+    <meta
+      name="twitter:image"
+      content="https://match-vagas-tau.vercel.app/og-image.png"
+    />
+    <meta
+      name="twitter:image:alt"
+      content="Match Vagas — vagas que combinam com você. Busque em 11 fontes, veja a compatibilidade com seu perfil e acompanhe suas candidaturas."
     />
     <meta name="theme-color" content="#12101a" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Match Vagas" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
-    <link rel="apple-touch-icon" href="/logo.svg" />
-    <title>Match Vagas — vagas que combinam com você</title>
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <!-- Dados estruturados: só fatos do projeto, sem avaliação inventada. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Match Vagas",
+        "url": "https://match-vagas-tau.vercel.app/",
+        "description": "Busque vagas em 11 fontes públicas, veja a compatibilidade com seu perfil sem nota inventada e acompanhe suas candidaturas. Seus dados ficam só no seu navegador.",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Any",
+        "inLanguage": "pt-BR",
+        "author": {
+          "@type": "Person",
+          "name": "Larissa Carvalho",
+          "url": "https://github.com/larissakcarvalho"
+        },
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "BRL"
+        }
+      }
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Conteúdo institucional inicial: aparece para indexadores e
+           enquanto o JavaScript carrega; o React substitui ao montar.
+           O estilo inline evita piscar sem formatação antes do CSS. -->
+      <main
+        style="min-height:100vh;margin:0;padding:48px 24px;background:#12101a;color:#f5f3fc;font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif"
+      >
+        <h1>Match Vagas — vagas que combinam com você</h1>
+        <p>
+          Pesquise vagas reais em 11 fontes públicas, compare oportunidades
+          pela compatibilidade com o seu perfil e acompanhe suas
+          candidaturas em um só lugar.
+        </p>
+        <ul>
+          <li>11 fontes de vagas</li>
+          <li>Score de compatibilidade sem nota inventada</li>
+          <li>Perfil, currículo e candidaturas só no seu navegador</li>
+          <li>Sem IA externa</li>
+        </ul>
+        <p>
+          Um projeto de Larissa Carvalho. Ative o JavaScript para buscar
+          vagas e usar o Match Vagas.
+        </p>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

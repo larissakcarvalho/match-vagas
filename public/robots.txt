@@ -1,0 +1,7 @@
+# Match Vagas: página única pública; as funções /api/ são só para o
+# próprio app buscar vagas e não precisam ser indexadas.
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://match-vagas-tau.vercel.app/sitemap.xml
