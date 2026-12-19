@@ -2,12 +2,16 @@
 // navegador: tamanho da fonte, alto contraste, reduzir animações e
 // destacar elementos clicáveis.
 
+import type { AccessibilityPreferences } from './types.ts'
+
 export const ACCESSIBILITY_STORAGE_KEY = 'match-vagas.accessibility.v1'
 
-export const FONT_SCALE_STEPS = [0.9, 1, 1.1, 1.25]
+export const FONT_SCALE_STEPS: number[] = [0.9, 1, 1.1, 1.25]
 export const DEFAULT_FONT_SCALE = 1
 
-export function defaultAccessibilityPreferences(systemReducedMotion = false) {
+export function defaultAccessibilityPreferences(
+  systemReducedMotion = false,
+): AccessibilityPreferences {
   return {
     fontScale: DEFAULT_FONT_SCALE,
     highContrast: false,
@@ -23,31 +27,44 @@ export function defaultAccessibilityPreferences(systemReducedMotion = false) {
 // querer (só `true` explícito ativa cada opção, e a escala de fonte precisa
 // ser um dos degraus conhecidos). `reduceMotion` é a exceção: sem valor
 // salvo, respeita a preferência do sistema operacional.
-export function parseAccessibilityPreferences(value, systemReducedMotion = false) {
+export function parseAccessibilityPreferences(
+  value: unknown,
+  systemReducedMotion = false,
+): AccessibilityPreferences {
   const defaults = defaultAccessibilityPreferences(systemReducedMotion)
   if (!value || typeof value !== 'object') return defaults
-  const fontScale = FONT_SCALE_STEPS.includes(value.fontScale)
-    ? value.fontScale
-    : defaults.fontScale
+  const candidate = value as Partial<AccessibilityPreferences>
+  const fontScale =
+    candidate.fontScale !== undefined &&
+    FONT_SCALE_STEPS.includes(candidate.fontScale)
+      ? candidate.fontScale
+      : defaults.fontScale
   return {
     fontScale,
-    highContrast: value.highContrast === true,
+    highContrast: candidate.highContrast === true,
     reduceMotion:
-      typeof value.reduceMotion === 'boolean'
-        ? value.reduceMotion
+      typeof candidate.reduceMotion === 'boolean'
+        ? candidate.reduceMotion
         : defaults.reduceMotion,
-    highlightInteractive: value.highlightInteractive === true,
-    colorblindPalette: value.colorblindPalette === true,
-    focusMode: value.focusMode === true,
+    highlightInteractive: candidate.highlightInteractive === true,
+    colorblindPalette: candidate.colorblindPalette === true,
+    focusMode: candidate.focusMode === true,
   }
+}
+
+// Armazenamento no formato mínimo usado aqui; o localStorage do
+// navegador satisfaz, e os testes injetam um falso.
+export interface AccessibilityStorage {
+  getItem(key: string): string | null
+  setItem(key: string, value: string): void
 }
 
 // Carregar/salvar nunca lançam erro: sem acesso ao localStorage (modo
 // privado, cota cheia), as preferências valem só para a sessão.
 export function loadAccessibilityPreferences(
-  storage = globalThis.localStorage,
+  storage: AccessibilityStorage = globalThis.localStorage,
   systemReducedMotion = false,
-) {
+): AccessibilityPreferences {
   try {
     const raw = storage.getItem(ACCESSIBILITY_STORAGE_KEY)
     if (!raw) return defaultAccessibilityPreferences(systemReducedMotion)
@@ -58,9 +75,9 @@ export function loadAccessibilityPreferences(
 }
 
 export function saveAccessibilityPreferences(
-  preferences,
-  storage = globalThis.localStorage,
-) {
+  preferences: unknown,
+  storage: AccessibilityStorage = globalThis.localStorage,
+): AccessibilityPreferences {
   const normalized = parseAccessibilityPreferences(preferences)
   try {
     storage.setItem(ACCESSIBILITY_STORAGE_KEY, JSON.stringify(normalized))
@@ -71,12 +88,12 @@ export function saveAccessibilityPreferences(
 }
 
 // Próxima escala ao aumentar (+1) ou diminuir (-1), sem passar dos limites.
-export function stepFontScale(current, direction) {
+export function stepFontScale(current: number, direction: number): number {
   const index = FONT_SCALE_STEPS.indexOf(current)
   const safeIndex = index === -1 ? FONT_SCALE_STEPS.indexOf(DEFAULT_FONT_SCALE) : index
   const next = Math.min(
     FONT_SCALE_STEPS.length - 1,
     Math.max(0, safeIndex + (direction > 0 ? 1 : -1)),
   )
-  return FONT_SCALE_STEPS[next]
+  return FONT_SCALE_STEPS[next]!
 }

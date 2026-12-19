@@ -9,7 +9,7 @@
 // rede são a busca de vagas nas fontes públicas (jobSearch.ts + api/).
 //
 // Abas: Buscar vagas · Meu perfil · Candidaturas · Acompanhamento
-// (tabs.js cuida do hash da URL e da navegação por teclado).
+// (tabs.ts cuida do hash da URL e da navegação por teclado).
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   addApplicationNote,
@@ -60,8 +60,8 @@ import {
 } from './resumeStorage.ts'
 import { getSkillLabel, SKILLS } from './skills.ts'
 import { suggestSearchTags } from './searchTags.ts'
-import { decideAutoSearch } from './autoSearch.js'
-import { DEFAULT_TAB, hashForTab, nextTabId, tabFromHash, TABS } from './tabs.js'
+import { decideAutoSearch } from './autoSearch.ts'
+import { DEFAULT_TAB, hashForTab, nextTabId, tabFromHash, TABS } from './tabs.ts'
 import {
   CHUNK_RELOAD_FLAG,
   clearSessionFlag,
@@ -103,7 +103,7 @@ import {
   createBackup,
   parseBackup,
   serializeBackup,
-} from './backup.js'
+} from './backup.ts'
 import {
   applicationsCsvFileName,
   applicationsToCsv,
@@ -116,13 +116,13 @@ import {
   markNewJobs,
   saveSeenJobsState,
   saveWeeklyGoal,
-} from './careerTools.js'
+} from './careerTools.ts'
 import {
   defaultAccessibilityPreferences,
   loadAccessibilityPreferences,
   saveAccessibilityPreferences,
   stepFontScale,
-} from './accessibility.js'
+} from './accessibility.ts'
 import './App.css'
 
 // Filtros rápidos da lista de candidaturas (agrupam os status de

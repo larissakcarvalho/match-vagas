@@ -6,7 +6,7 @@ import {
   parseAccessibilityPreferences,
   saveAccessibilityPreferences,
   stepFontScale,
-} from './accessibility.js'
+} from './accessibility.ts'
 
 test('defaults respect system reduced motion', () => {
   assert.equal(defaultAccessibilityPreferences(true).reduceMotion, true)

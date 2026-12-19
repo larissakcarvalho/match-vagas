@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { handleAdzunaRequest } from '../api/adzuna.js'
+import { handleAdzunaRequest } from '../api/adzuna.ts'
 
 function createResponse() {
   return {

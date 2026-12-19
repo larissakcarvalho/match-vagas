@@ -1,18 +1,19 @@
-// Tipos centrais do Match Vagas (etapas 1 e 2 da migração para
+// Tipos centrais do Match Vagas (etapas 1 a 3 da migração para
 // TypeScript).
 //
 // Este arquivo é o vocabulário comum dos módulos já convertidos: vaga,
-// perfil, compatibilidade, fontes, candidaturas e currículo têm um
-// formato só, descrito aqui, em vez de cada módulo inventar o seu. A
-// interface (App.jsx/main.jsx) e as funções serverless (api/) continuam
-// em JavaScript nesta etapa e serão convertidas nas próximas — até lá,
-// quem chama o domínio a partir de JavaScript não é conferido pelo
-// compilador, por isso as validações em tempo de execução (ex.:
-// normalizeJob descartar item inválido, score null sem dados,
-// isValidApplication conferir o que veio do localStorage) continuam
-// existindo e não devem ser removidas achando que "o tipo garante".
-// Dado que entra de fora (localStorage, arquivo, importação) é
-// `unknown` até passar pela validação do módulo dono dele.
+// perfil, compatibilidade, fontes, candidaturas, currículo, abas,
+// acessibilidade, backup e alerta de vagas novas têm um formato só,
+// descrito aqui, em vez de cada módulo inventar o seu. Só a interface
+// (App.jsx/main.jsx) continua em JavaScript nesta etapa e será
+// convertida na próxima — até lá, quem chama o domínio a partir de
+// JavaScript não é conferido pelo compilador, por isso as validações
+// em tempo de execução (ex.: normalizeJob descartar item inválido,
+// score null sem dados, isValidApplication conferir o que veio do
+// localStorage) continuam existindo e não devem ser removidas achando
+// que "o tipo garante". Dado que entra de fora (localStorage, arquivo,
+// importação) é `unknown` até passar pela validação do módulo dono
+// dele.
 
 // Id estável de uma habilidade do dicionário (skills.ts). É gravado no
 // perfil salvo no navegador, então renomear um id órfã habilidades já
@@ -203,4 +204,92 @@ export interface ResumeFileLike {
   name?: unknown
   type?: unknown
   size?: unknown
+}
+
+// --- Abas (tabs.ts) ---
+
+// Áreas principais do app, na ordem do fluxo; o id é o que vai no hash
+// da URL, então renomear um id quebra links já compartilhados.
+export type TabId = 'buscar' | 'perfil' | 'candidaturas' | 'acompanhamento'
+
+export interface Tab {
+  id: TabId
+  label: string
+}
+
+// --- Acessibilidade (accessibility.ts) ---
+
+// Preferências de acessibilidade como salvas no navegador. `fontScale`
+// é um dos degraus de FONT_SCALE_STEPS; a validação em
+// parseAccessibilityPreferences garante isso para dado externo.
+export interface AccessibilityPreferences {
+  fontScale: number
+  highContrast: boolean
+  reduceMotion: boolean
+  highlightInteractive: boolean
+  colorblindPalette: boolean
+  focusMode: boolean
+}
+
+// --- Alerta de vagas novas (careerTools.ts) ---
+
+// Estado do alerta "Nova": identidades (link na fonte) das vagas já
+// vistas e quando foi a última visita. `initialized` separa a primeira
+// visita — em que nada é marcado como novo — das seguintes.
+export interface SeenJobsState {
+  seenIds: string[]
+  lastVisitAt: string | null
+  initialized: boolean
+}
+
+// --- Backup (backup.ts) ---
+
+// Currículo dentro do backup: metadados sempre, conteúdo em base64 só
+// quando o arquivo foi incluído (`fileIncluded`). Na restauração,
+// `dataBase64` é null quando o backup guardou só os metadados.
+export interface BackupResume {
+  meta: ResumeMeta
+  fileIncluded: boolean
+  dataBase64?: string
+}
+
+export interface RestoredResume {
+  meta: ResumeMeta
+  dataBase64: string | null
+}
+
+// Arquivo de backup exportado (formato versionado para importações
+// futuras saberem o que estão lendo).
+export interface BackupFile {
+  format: string
+  version: number
+  app: string
+  exportedAt: string
+  applications: Application[]
+  profile: Profile
+  resume: BackupResume | null
+}
+
+// Resumo mostrado para a pessoa confirmar antes de restaurar.
+export interface BackupSummary {
+  applications: number
+  discardedApplications: number
+  skills: number
+  desiredRoles: number
+  hasLinkedin: boolean
+  resumeName: string | null
+  resumeFileIncluded: boolean
+  resumeDiscarded: boolean
+}
+
+// Resultado de parseBackup: dados validados e prontos para restaurar,
+// com a contagem do que foi descartado por estar inválido.
+export interface ParsedBackup {
+  exportedAt: string | null
+  applications: Application[]
+  discardedApplications: number
+  profile: Profile
+  resume: RestoredResume | null
+  resumeDiscarded: boolean
+  summary: BackupSummary
 }

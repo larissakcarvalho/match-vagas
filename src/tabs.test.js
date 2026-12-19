@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { hashForTab, isValidTab, nextTabId, tabFromHash, TABS } from './tabs.js'
+import { hashForTab, isValidTab, nextTabId, tabFromHash, TABS } from './tabs.ts'
 
 test('abas principais na ordem do fluxo', () => {
   assert.deepEqual(

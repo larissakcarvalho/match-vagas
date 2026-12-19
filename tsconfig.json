@@ -1,12 +1,12 @@
 {
-  // Etapas 1 e 2 da migração para TypeScript: o núcleo puro e os
-  // módulos de domínio fora da interface já convertidos são conferidos
-  // (src/**/*.ts). A interface (App.jsx/main.jsx), backup, ferramentas
-  // de carreira, acessibilidade, abas, busca automática e as funções
-  // serverless (api/) continuam em JavaScript e entram nas próximas
-  // etapas; por isso allowJs/checkJs ficam desligados — ligar agora
-  // apontaria erros em código que ainda não foi convertido, sem dizer
-  // nada sobre o que já foi.
+  // Etapas 1 a 3 da migração para TypeScript: o núcleo puro, os módulos
+  // de domínio, o restante fora da interface (backup, ferramentas de
+  // carreira, acessibilidade, abas, busca automática) e as funções
+  // serverless (api/) já convertidos são conferidos (src/**/*.ts e
+  // api/**/*.ts). Só a interface (App.jsx/main.jsx) continua em
+  // JavaScript e entra na próxima etapa; por isso allowJs/checkJs
+  // ficam desligados — ligar agora apontaria erros em código que ainda
+  // não foi convertido, sem dizer nada sobre o que já foi.
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
@@ -23,5 +23,5 @@
     "skipLibCheck": true,
     "types": []
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts", "api/**/*.ts"]
 }

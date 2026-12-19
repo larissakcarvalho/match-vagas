@@ -1,4 +1,5 @@
 import { suggestSearchTags } from './searchTags.ts'
+import type { Profile } from './types.ts'
 
 // Fluxo unificado currículo → busca: quando a pessoa confirma as
 // habilidades lidas do currículo ou importadas do LinkedIn, o app já
@@ -14,13 +15,32 @@ import { suggestSearchTags } from './searchTags.ts'
 // - nunca enquanto outra busca está em andamento;
 // - edições pequenas de perfil (digitar habilidades, remover uma skill)
 //   não disparam busca automática.
+
+// O que disparou a decisão; qualquer outro valor não busca.
+export type AutoSearchTrigger =
+  | 'initial-load'
+  | 'resume-confirmed'
+  | 'linkedin-confirmed'
+
+export interface AutoSearchInput {
+  trigger?: AutoSearchTrigger | string
+  profile?: Partial<Profile> | null
+  hasSearched?: boolean
+  isSearching?: boolean
+}
+
+export interface AutoSearchDecision {
+  shouldSearch: boolean
+  query: string
+}
+
 export function decideAutoSearch({
   trigger,
   profile,
   hasSearched = false,
   isSearching = false,
-} = {}) {
-  const none = { shouldSearch: false, query: '' }
+}: AutoSearchInput = {}): AutoSearchDecision {
+  const none: AutoSearchDecision = { shouldSearch: false, query: '' }
   if (isSearching || !profile) return none
 
   const [query] = suggestSearchTags(profile)

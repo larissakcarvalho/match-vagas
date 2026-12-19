@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { decideAutoSearch } from './autoSearch.js'
+import { decideAutoSearch } from './autoSearch.ts'
 
 const profile = { skills: ['react', 'nodejs'], desiredRoles: ['Desenvolvedora Full Stack'] }
 const emptyProfile = { skills: [], desiredRoles: [] }

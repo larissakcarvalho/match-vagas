@@ -7,16 +7,62 @@
 
 import { APPLICATION_STATUSES } from './applications.ts'
 import { getSkillLabel } from './skills.ts'
+import type {
+  Application,
+  Job,
+  Profile,
+  SeenJobsState,
+} from './types.ts'
 
-function listInPortuguese(items) {
-  const clean = [...new Set((items ?? []).filter(Boolean))]
+function listInPortuguese(items: (string | null | undefined)[] | null | undefined): string {
+  const clean = [...new Set((items ?? []).filter(Boolean))] as string[]
   if (clean.length === 0) return ''
-  if (clean.length === 1) return clean[0]
+  if (clean.length === 1) return clean[0]!
   return `${clean.slice(0, -1).join(', ')} e ${clean[clean.length - 1]}`
 }
 
-function profileSkillLabels(profile) {
+function profileSkillLabels(
+  profile: Partial<Profile> | null | undefined,
+): string[] {
   return (profile?.skills ?? []).map((skill) => getSkillLabel(skill))
+}
+
+// Vaga no formato mínimo que os textos usam; a vaga completa (Job)
+// satisfaz este tipo, e a interface pode passar só título e empresa.
+export interface CareerJobLike {
+  title?: string
+  company?: string
+}
+
+// Compatibilidade no formato mínimo dos textos: rótulos que a pessoa
+// tem e os que faltam. O MatchResult completo satisfaz este tipo.
+export interface CareerMatchLike {
+  have?: string[]
+  missing?: string[]
+}
+
+export interface CoverLetterInput {
+  profile?: Partial<Profile> | null
+  job?: CareerJobLike | null
+  match?: CareerMatchLike | null
+}
+
+export interface InterviewPrepInput {
+  profile?: Partial<Profile> | null
+  job?: CareerJobLike | null
+  match?: CareerMatchLike | null
+  projects?: unknown[]
+}
+
+export interface InterviewQuestion {
+  question: string
+  tip: string
+}
+
+export interface InterviewPrep {
+  skillQuestions: InterviewQuestion[]
+  classicQuestions: InterviewQuestion[]
+  pitch: string
 }
 
 // Carta de apresentação pronta para editar e colar na candidatura.
@@ -24,12 +70,13 @@ function profileSkillLabels(profile) {
 // null): as habilidades citadas são as que ela tem E a vaga pede; sem
 // match, usa as habilidades do perfil. Sem nome no perfil, a assinatura
 // fica como marcador editável — nada é inventado.
-export function buildCoverLetter({ profile, job, match } = {}) {
+export function buildCoverLetter({ profile, job, match }: CoverLetterInput = {}): string {
   const title = job?.title?.trim() || 'a vaga anunciada'
   const company = job?.company?.trim()
   const desiredRole = profile?.desiredRoles?.[0]?.trim()
+  const have = match?.have ?? []
   const matchedSkills =
-    match?.have?.length > 0 ? match.have : profileSkillLabels(profile)
+    have.length > 0 ? have : profileSkillLabels(profile)
   const skillsText = listInPortuguese(matchedSkills.slice(0, 6))
 
   const paragraphs = [
@@ -45,7 +92,7 @@ export function buildCoverLetter({ profile, job, match } = {}) {
 
   if (skillsText) {
     paragraphs.push(
-      match?.have?.length > 0
+      have.length > 0
         ? `Tenho experiência prática com ${skillsText}, habilidades que a vaga pede e que uso nos meus projetos.`
         : `Trabalho com ${skillsText} e sigo me desenvolvendo nessas tecnologias em projetos próprios.`,
     )
@@ -69,7 +116,7 @@ export function buildCoverLetter({ profile, job, match } = {}) {
 // de resposta honesta (sem fingir experiência). O roteiro "fale sobre
 // você" usa cargos desejados e habilidades do perfil; projetos só entram
 // se forem passados explicitamente em `projects`.
-export function buildInterviewPrep({ profile, job, match, projects = [] } = {}) {
+export function buildInterviewPrep({ profile, job, match, projects = [] }: InterviewPrepInput = {}): InterviewPrep {
   const title = job?.title?.trim() || 'esta vaga'
   const company = job?.company?.trim()
   const have = match?.have ?? []
@@ -116,7 +163,8 @@ export function buildInterviewPrep({ profile, job, match, projects = [] } = {}) 
   ]
   if (skillsText) pitchParts.push(`trabalho com ${skillsText}`)
   const cleanProjects = (projects ?? []).filter(
-    (project) => typeof project === 'string' && project.trim(),
+    (project): project is string =>
+      typeof project === 'string' && project.trim() !== '',
   )
   if (cleanProjects.length > 0) {
     pitchParts.push(
@@ -148,24 +196,38 @@ const MAX_SEEN_JOBS = 3000
 
 // Identidade estável da vaga entre buscas: o link na fonte. É o que permite
 // reconhecer "esta vaga eu já vi" mesmo que título/tags mudem um pouco.
-export function jobIdentity(job) {
+export function jobIdentity(
+  job: Pick<Job, 'id' | 'sourceUrl'> | null | undefined,
+): string {
   return job?.sourceUrl || job?.id || ''
 }
 
-export function parseSeenJobsState(value) {
+// Estado como pode estar salvo: conferido antes de usar, então os
+// campos entram como unknown.
+interface StoredSeenJobsState {
+  seenIds?: unknown
+  lastVisitAt?: unknown
+  initialized?: unknown
+}
+
+export function parseSeenJobsState(value: unknown): SeenJobsState {
   try {
-    const parsed = typeof value === 'string' ? JSON.parse(value) : value
+    const parsed: unknown =
+      typeof value === 'string' ? JSON.parse(value) : value
+    const candidate = parsed as StoredSeenJobsState | null
     if (
-      parsed &&
-      typeof parsed === 'object' &&
-      Array.isArray(parsed.seenIds) &&
-      parsed.seenIds.every((id) => typeof id === 'string')
+      candidate &&
+      typeof candidate === 'object' &&
+      Array.isArray(candidate.seenIds) &&
+      candidate.seenIds.every((id) => typeof id === 'string')
     ) {
       return {
-        seenIds: parsed.seenIds.slice(-MAX_SEEN_JOBS),
+        seenIds: (candidate.seenIds as string[]).slice(-MAX_SEEN_JOBS),
         lastVisitAt:
-          typeof parsed.lastVisitAt === 'string' ? parsed.lastVisitAt : null,
-        initialized: parsed.initialized === true,
+          typeof candidate.lastVisitAt === 'string'
+            ? candidate.lastVisitAt
+            : null,
+        initialized: candidate.initialized === true,
       }
     }
   } catch {
@@ -174,7 +236,16 @@ export function parseSeenJobsState(value) {
   return { seenIds: [], lastVisitAt: null, initialized: false }
 }
 
-export function loadSeenJobsState(storage = globalThis.localStorage) {
+// Armazenamento no formato mínimo usado aqui; o localStorage do
+// navegador satisfaz, e os testes injetam um falso.
+export interface CareerToolsStorage {
+  getItem(key: string): string | null
+  setItem(key: string, value: string): void
+}
+
+export function loadSeenJobsState(
+  storage: CareerToolsStorage = globalThis.localStorage,
+): SeenJobsState {
   try {
     return parseSeenJobsState(storage.getItem(SEEN_JOBS_STORAGE_KEY))
   } catch {
@@ -182,7 +253,10 @@ export function loadSeenJobsState(storage = globalThis.localStorage) {
   }
 }
 
-export function saveSeenJobsState(state, storage = globalThis.localStorage) {
+export function saveSeenJobsState(
+  state: SeenJobsState,
+  storage: CareerToolsStorage = globalThis.localStorage,
+): void {
   try {
     storage.setItem(SEEN_JOBS_STORAGE_KEY, JSON.stringify(state))
   } catch {
@@ -190,8 +264,23 @@ export function saveSeenJobsState(state, storage = globalThis.localStorage) {
   }
 }
 
+export interface MarkedJob {
+  job: Job
+  isNew: boolean
+}
+
+export interface MarkNewJobsResult {
+  marked: MarkedJob[]
+  newCount: number
+  nextState: SeenJobsState
+}
+
 // Marca as vagas novas e devolve o estado atualizado para guardar.
-export function markNewJobs(jobs, state, now = new Date()) {
+export function markNewJobs(
+  jobs: Job[] | null | undefined,
+  state: unknown,
+  now: Date = new Date(),
+): MarkNewJobsResult {
   const current = parseSeenJobsState(state)
   const seen = new Set(current.seenIds)
   const lastVisit = current.lastVisitAt
@@ -238,14 +327,17 @@ export function markNewJobs(jobs, state, now = new Date()) {
 // Escapa a célula no padrão CSV (RFC 4180): aspas só quando há vírgula,
 // aspas ou quebra de linha, e aspas internas duplicadas. Sem isso, uma
 // anotação com vírgula quebraria as colunas da planilha.
-function csvCell(value) {
+function csvCell(value: unknown): string {
   const text = String(value ?? '')
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 
 // Candidaturas em CSV (separador vírgula, aspas escapadas no padrão).
 // `scoreById` é um Map opcional id -> nota de compatibilidade.
-export function applicationsToCsv(applications, scoreById = new Map()) {
+export function applicationsToCsv(
+  applications: Application[] | null | undefined,
+  scoreById: Map<string, number | null> = new Map(),
+): string {
   const header = [
     'Empresa',
     'Cargo',
@@ -275,8 +367,8 @@ export function applicationsToCsv(applications, scoreById = new Map()) {
   return [header.map(csvCell).join(','), ...rows].join('\n')
 }
 
-export function applicationsCsvFileName(date = new Date()) {
-  const pad = (value) => String(value).padStart(2, '0')
+export function applicationsCsvFileName(date: Date = new Date()): string {
+  const pad = (value: number): string => String(value).padStart(2, '0')
   const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
   return `match-vagas-candidaturas-${day}.csv`
 }
@@ -286,13 +378,15 @@ export function applicationsCsvFileName(date = new Date()) {
 export const WEEKLY_GOAL_STORAGE_KEY = 'trilha-de-vagas.weekly-goal.v1'
 export const DEFAULT_WEEKLY_GOAL = 10
 
-export function parseWeeklyGoal(value) {
+export function parseWeeklyGoal(value: unknown): number {
   const goal = Number(value)
   if (!Number.isFinite(goal)) return DEFAULT_WEEKLY_GOAL
   return Math.min(100, Math.max(1, Math.round(goal)))
 }
 
-export function loadWeeklyGoal(storage = globalThis.localStorage) {
+export function loadWeeklyGoal(
+  storage: CareerToolsStorage = globalThis.localStorage,
+): number {
   try {
     return parseWeeklyGoal(storage.getItem(WEEKLY_GOAL_STORAGE_KEY))
   } catch {
@@ -300,7 +394,10 @@ export function loadWeeklyGoal(storage = globalThis.localStorage) {
   }
 }
 
-export function saveWeeklyGoal(goal, storage = globalThis.localStorage) {
+export function saveWeeklyGoal(
+  goal: unknown,
+  storage: CareerToolsStorage = globalThis.localStorage,
+): number {
   const normalized = parseWeeklyGoal(goal)
   try {
     storage.setItem(WEEKLY_GOAL_STORAGE_KEY, String(normalized))
@@ -312,7 +409,12 @@ export function saveWeeklyGoal(goal, storage = globalThis.localStorage) {
 
 // Segunda-feira (início) e domingo (fim) da semana da data, em horário
 // local — a meta é da rotina da pessoa, não do UTC.
-export function getWeekRange(now = new Date()) {
+export interface WeekRange {
+  start: Date
+  end: Date
+}
+
+export function getWeekRange(now: Date = new Date()): WeekRange {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   const day = start.getDay() || 7
   start.setDate(start.getDate() - (day - 1))
@@ -323,7 +425,21 @@ export function getWeekRange(now = new Date()) {
 
 // Progresso da meta: conta candidaturas criadas ou enviadas nesta semana
 // (data da candidatura quando informada; senão, data de criação).
-export function getWeeklyGoalProgress(applications, goal, now = new Date()) {
+export interface WeeklyGoalProgress {
+  count: number
+  goal: number
+  remaining: number
+  percent: number
+  reached: boolean
+  weekStart: Date
+  weekEnd: Date
+}
+
+export function getWeeklyGoalProgress(
+  applications: Application[] | null | undefined,
+  goal: unknown,
+  now: Date = new Date(),
+): WeeklyGoalProgress {
   const normalizedGoal = parseWeeklyGoal(goal)
   const { start, end } = getWeekRange(now)
 
