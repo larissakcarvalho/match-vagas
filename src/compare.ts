@@ -1,6 +1,6 @@
 // Seleção de vagas para o comparador lado a lado.
 //
-// A lógica fica fora do App.jsx para ser testável sem navegador: o clique
+// A lógica fica fora do App.tsx para ser testável sem navegador: o clique
 // no botão "Comparar" de cada cartão só alterna a seleção aqui, e a tela
 // mostra o resultado (barra de comparação + painel). Comparar mais de 3
 // vagas de uma vez não ajuda a decidir e estoura a largura da tela,

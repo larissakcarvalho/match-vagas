@@ -4,7 +4,7 @@
  * melhorias e o tema grafite+violeta), e regras posteriores sobrescrevem as
  * anteriores de mesmo seletor pela cascata do CSS. Não reordenar blocos sem
  * conferir o resultado visual — a última definição é a que vale. As classes
- * .a11y-* do fim são as preferências de acessibilidade ligadas em App.jsx.
+ * .a11y-* do fim são as preferências de acessibilidade ligadas em App.tsx.
  */
 .app-shell {
   width: min(1120px, calc(100% - 48px));
