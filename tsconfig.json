@@ -1,17 +1,21 @@
 {
-  // Etapas 1 a 3 da migração para TypeScript: o núcleo puro, os módulos
+  // Etapas 1 a 4 da migração para TypeScript: o núcleo puro, os módulos
   // de domínio, o restante fora da interface (backup, ferramentas de
-  // carreira, acessibilidade, abas, busca automática) e as funções
-  // serverless (api/) já convertidos são conferidos (src/**/*.ts e
-  // api/**/*.ts). Só a interface (App.jsx/main.jsx) continua em
-  // JavaScript e entra na próxima etapa; por isso allowJs/checkJs
-  // ficam desligados — ligar agora apontaria erros em código que ainda
-  // não foi convertido, sem dizer nada sobre o que já foi.
+  // carreira, acessibilidade, abas, busca automática), as funções
+  // serverless (api/) e a interface (App.tsx/main.tsx) já convertidos
+  // são conferidos (src/**/*.ts, src/**/*.tsx e api/**/*.ts). Os testes
+  // continuam em JavaScript (rodam direto no Node) e os arquivos de
+  // configuração (vite.config.js) também; por isso allowJs/checkJs
+  // ficam desligados — ligar agora apontaria erros em código de teste
+  // que não faz parte da migração, sem dizer nada sobre o app.
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    // Os imports entre módulos usam a extensão real (.ts/.js) porque os
+    // JSX com o runtime automático do React (sem importar React em cada
+    // arquivo), igual ao que o plugin do Vite já fazia com o .jsx.
+    "jsx": "react-jsx",
+    // Os imports entre módulos usam a extensão real (.ts/.tsx) porque os
     // testes rodam direto no Node, sem bundler; o Vite resolve igual.
     "allowImportingTsExtensions": true,
     "noEmit": true,
@@ -23,5 +27,5 @@
     "skipLibCheck": true,
     "types": []
   },
-  "include": ["src/**/*.ts", "api/**/*.ts"]
+  "include": ["src/**/*.ts", "src/**/*.tsx", "api/**/*.ts"]
 }

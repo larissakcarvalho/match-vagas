@@ -4,13 +4,18 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
-import App from './App.jsx'
+import App from './App.tsx'
 
-createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+// A div#root está no index.html; a conferência é só para o TypeScript
+// saber que o elemento existe antes de montar o app nele.
+const rootElement = document.getElementById('root')
+if (rootElement) {
+  createRoot(rootElement).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+}
 
 // PWA: registra o service worker só em produção. Ele usa rede primeiro
 // para a página, então um deploy novo aparece na hora (sem chunk velho).

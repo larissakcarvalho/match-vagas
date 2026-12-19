@@ -11,6 +11,24 @@
 // Abas: Buscar vagas · Meu perfil · Candidaturas · Acompanhamento
 // (tabs.ts cuida do hash da URL e da navegação por teclado).
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type {
+  FormEvent,
+  KeyboardEvent as ReactKeyboardEvent,
+  MouseEvent,
+  ReactNode,
+} from 'react'
+import type {
+  AccessibilityPreferences,
+  Application,
+  ApplicationStatusId,
+  Job,
+  JobSourceStatus,
+  MatchResult,
+  ParsedBackup,
+  Profile,
+  SkillId,
+  TabId,
+} from './types.ts'
 import {
   addApplicationNote,
   appendApplicationEvent,
@@ -43,6 +61,7 @@ import {
   parseLinkedInImportFiles,
   suggestFromLinkedInImport,
 } from './linkedin.ts'
+import type { LinkedInSuggestions } from './linkedin.ts'
 import {
   createResumeMeta,
   createResumeReference,
@@ -58,9 +77,11 @@ import {
   loadResumeFile,
   saveResumeFile,
 } from './resumeStorage.ts'
+import type { StoredResumeFile } from './resumeStorage.ts'
 import { getSkillLabel, SKILLS } from './skills.ts'
 import { suggestSearchTags } from './searchTags.ts'
 import { decideAutoSearch } from './autoSearch.ts'
+import type { AutoSearchTrigger } from './autoSearch.ts'
 import { DEFAULT_TAB, hashForTab, nextTabId, tabFromHash, TABS } from './tabs.ts'
 import {
   CHUNK_RELOAD_FLAG,
@@ -88,6 +109,7 @@ import {
   getSearchStats,
   getStaleApplications,
 } from './applicationInsights.ts'
+import type { StaleApplication } from './applicationInsights.ts'
 import {
   classifyJobModality,
   filterJobs,
@@ -96,6 +118,7 @@ import {
   MODALITY_LABELS,
   MODALITY_OPTIONS,
 } from './jobFilters.ts'
+import type { ModalityFilter } from './jobFilters.ts'
 import {
   backupFileName,
   base64ToBytes,
@@ -117,6 +140,7 @@ import {
   saveSeenJobsState,
   saveWeeklyGoal,
 } from './careerTools.ts'
+import type { InterviewPrep } from './careerTools.ts'
 import {
   defaultAccessibilityPreferences,
   loadAccessibilityPreferences,
@@ -125,9 +149,38 @@ import {
 } from './accessibility.ts'
 import './App.css'
 
+// Tipos só da tela: o formulário de candidatura, o painel de ferramentas
+// (carta/entrevista), o aviso com ação e a exclusão aguardando desfazer.
+// O vocabulário do domínio (vaga, perfil, candidatura...) mora em
+// types.ts; aqui ficam só os formatos que nascem e morrem na interface.
+interface ApplicationFormState {
+  title: string
+  company: string
+  status: ApplicationStatusId
+  appliedAt: string
+  url: string
+  description: string
+  notes: string
+}
+
+type ToolPanel =
+  | { type: 'cover'; title: string; subtitle: string }
+  | { type: 'interview'; title: string; subtitle: string; prep: InterviewPrep }
+
+interface AppNotice {
+  message: string
+  actionLabel: string
+  actionTab: TabId
+}
+
+interface DeletedApplication {
+  application: Application
+  index: number
+}
+
 // Filtros rápidos da lista de candidaturas (agrupam os status de
 // applications.ts: "Enviadas" é só applied, "Encerradas" é closed etc.).
-const FILTERS = [
+const FILTERS: { id: 'all' | ApplicationStatusId; label: string }[] = [
   { id: 'all', label: 'Todas' },
   { id: 'saved', label: 'Para me candidatar' },
   { id: 'applied', label: 'Enviadas' },
@@ -136,7 +189,7 @@ const FILTERS = [
   { id: 'closed', label: 'Encerradas' },
 ]
 
-const EMPTY_FORM = {
+const EMPTY_FORM: ApplicationFormState = {
   title: '',
   company: '',
   status: 'saved',
@@ -151,7 +204,11 @@ const MAX_DESCRIPTION_LENGTH = 5000
 // Estado inicial das candidaturas: se o armazenamento estiver inacessível
 // ou corrompido, o app abre mesmo assim (lista vazia, sem persistir) e avisa
 // — nunca sobrescreve dado salvo que não conseguiu ler.
-function getInitialState() {
+function getInitialState(): {
+  applications: Application[]
+  persistenceMessage: string
+  canPersist: boolean
+} {
   try {
     return {
       applications: loadApplications(),
@@ -160,7 +217,7 @@ function getInitialState() {
     }
   } catch (error) {
     return {
-      applications: [],
+      applications: [] as Application[],
       persistenceMessage:
         error instanceof Error
           ? error.message
@@ -172,8 +229,22 @@ function getInitialState() {
 
 // Ícones decorativos em SVG inline (sem biblioteca): aria-hidden porque o
 // significado está sempre no texto/aria-label do botão que os contém.
-function Icon({ name }) {
-  const shapes = {
+type IconName =
+  | 'briefcase'
+  | 'plus'
+  | 'search'
+  | 'clock'
+  | 'message'
+  | 'award'
+  | 'external'
+  | 'edit'
+  | 'trash'
+  | 'close'
+  | 'accessibility'
+  | 'file'
+
+function Icon({ name }: { name: IconName }) {
+  const shapes: Record<IconName, ReactNode> = {
     briefcase: (
       <>
         <rect x="3" y="7" width="18" height="13" rx="2" />
@@ -257,7 +328,7 @@ function Icon({ name }) {
 // Data só-dia (AAAA-MM-DD) é interpretada em horário local para não voltar
 // um dia em fusos negativos; data de vaga (ISO completo da fonte) é exibida
 // em UTC para bater com o dia que a fonte anunciou.
-function formatDate(value) {
+function formatDate(value: string | null | undefined) {
   if (!value) return ''
 
   const date = new Date(value.includes('T') ? value : `${value}T00:00:00`)
@@ -270,7 +341,7 @@ function formatDate(value) {
   }).format(date)
 }
 
-function formatJobDate(value) {
+function formatJobDate(value: string | null | undefined) {
   if (!value) return 'Data não informada'
 
   const date = new Date(value)
@@ -284,7 +355,17 @@ function formatJobDate(value) {
   }).format(date)
 }
 
-function StatCard({ icon, label, value, tone }) {
+function StatCard({
+  icon,
+  label,
+  value,
+  tone,
+}: {
+  icon: IconName
+  label: string
+  value: ReactNode
+  tone: string
+}) {
   return (
     <article className={`stat-card stat-${tone}`}>
       <div className="stat-topline">
@@ -301,10 +382,12 @@ function StatCard({ icon, label, value, tone }) {
 // Selo de compatibilidade: símbolo + texto + nota, nunca só cor — quem não
 // distingue cores (ou usa leitor de tela) recebe a mesma informação. Sem
 // habilidades reconhecidas na vaga, diz "sem dados" em vez de inventar nota.
-function MatchBadge({ match }) {
+function MatchBadge({ match }: { match: MatchResult | null | undefined }) {
   if (!match) return null
 
-  if (match.score === null) {
+  // Sem nota (ou nível "unknown", que só existe sem nota) não há selo de
+  // nível para mostrar: a tela diz que faltam dados, sem inventar nota.
+  if (match.score === null || match.level === 'unknown') {
     return (
       <p className="match-badge match-unknown">
         Sem dados para comparar com seu perfil
@@ -353,6 +436,17 @@ function MatchControls({
   highLabel,
   hiddenCount,
   onClearMinScore,
+}: {
+  idPrefix: string
+  sort: string
+  onSortChange: (value: string) => void
+  sortOptions: { value: string; label: string }[]
+  minScore: number
+  onMinScoreChange: (value: number) => void
+  highCount: number
+  highLabel: string
+  hiddenCount: number
+  onClearMinScore: () => void
 }) {
   return (
     <div className="match-controls">
@@ -421,6 +515,16 @@ function JobResultCard({
   compareSelected = false,
   compareCount = 0,
   onToggleCompare,
+}: {
+  job: Job
+  match: MatchResult | null | undefined
+  suggestionReasons?: string[]
+  onTrack: (job: Job) => void
+  isNew?: boolean
+  onCoverLetter: (job: Job, match: MatchResult | null | undefined) => void
+  compareSelected?: boolean
+  compareCount?: number
+  onToggleCompare: (job: Job) => void
 }) {
   return (
     <article className="job-result-card">
@@ -451,7 +555,7 @@ function JobResultCard({
           <span className="job-tag job-salary">{formatSalary(job)}</span>
         )}
       </div>
-      {job.alsoOn?.length > 0 && (
+      {job.alsoOn && job.alsoOn.length > 0 && (
         <p className="job-also-on">
           Também em:{' '}
           {job.alsoOn.map((other, index) => (
@@ -534,6 +638,22 @@ function ApplicationCard({
   onCoverLetter,
   onInterviewPrep,
   onAddNote,
+}: {
+  application: Application
+  match: MatchResult | null | undefined
+  stale: StaleApplication | undefined
+  onEdit: (application: Application) => void
+  onDelete: (application: Application) => void
+  onQuickStatus: (application: Application, status: ApplicationStatusId) => void
+  onCoverLetter: (
+    application: Application,
+    match: MatchResult | null | undefined,
+  ) => void
+  onInterviewPrep: (
+    application: Application,
+    match: MatchResult | null | undefined,
+  ) => void
+  onAddNote: (application: Application, text: string) => void
 }) {
   const [noteText, setNoteText] = useState('')
   const timeline = ensureApplicationEvents(application)
@@ -580,7 +700,7 @@ function ApplicationCard({
           <select
             aria-label={`Mudar status de ${application.title} na ${application.company}`}
             onChange={(event) =>
-              onQuickStatus(application, event.target.value)
+              onQuickStatus(application, event.target.value as ApplicationStatusId)
             }
             value={application.status}
           >
@@ -741,23 +861,25 @@ function App() {
   )
   const [canPersist, setCanPersist] = useState(initialState.canPersist)
   const [search, setSearch] = useState('')
-  const [activeFilter, setActiveFilter] = useState('all')
+  const [activeFilter, setActiveFilter] =
+    useState<'all' | ApplicationStatusId>('all')
   const [applicationSort, setApplicationSort] = useState('recent')
   const [applicationMinScore, setApplicationMinScore] = useState(0)
   const [jobSort, setJobSort] = useState('relevance')
   const [jobMinScore, setJobMinScore] = useState(0)
-  const [jobModality, setJobModality] = useState('all')
+  const [jobModality, setJobModality] = useState<ModalityFilter>('all')
   const [jobMinSalary, setJobMinSalary] = useState('')
-  const [dismissedSearchTags, setDismissedSearchTags] = useState([])
+  const [dismissedSearchTags, setDismissedSearchTags] = useState<string[]>([])
   const [onlineQuery, setOnlineQuery] = useState('')
   const [onlineLocation, setOnlineLocation] = useState('')
-  const [jobResults, setJobResults] = useState([])
-  const [jobSources, setJobSources] = useState([])
+  const [jobResults, setJobResults] = useState<Job[]>([])
+  const [jobSources, setJobSources] = useState<JobSourceStatus[]>([])
   const [visibleJobCount, setVisibleJobCount] = useState(20)
   const [visibleRelatedCount, setVisibleRelatedCount] = useState(10)
   // null = segue o padrão (aberto sem filtro de nota, fechado com filtro);
   // true/false = escolha explícita da pessoa no botão mostrar/esconder.
-  const [relatedExpandedOverride, setRelatedExpandedOverride] = useState(null)
+  const [relatedExpandedOverride, setRelatedExpandedOverride] =
+    useState<boolean | null>(null)
   const [hasSearched, setHasSearched] = useState(false)
   const [isSearching, setIsSearching] = useState(false)
   const [onlineSearchError, setOnlineSearchError] = useState('')
@@ -773,43 +895,50 @@ function App() {
   )
   const [profileMessage, setProfileMessage] = useState('')
   const [profileError, setProfileError] = useState('')
-  const [resume, setResume] = useState(null)
+  const [resume, setResume] = useState<StoredResumeFile | null>(null)
   const [resumeMessage, setResumeMessage] = useState('')
   const [resumeError, setResumeError] = useState('')
   const [isReadingResume, setIsReadingResume] = useState(false)
   const [showResumeReloadButton, setShowResumeReloadButton] = useState(false)
-  const [skillSuggestions, setSkillSuggestions] = useState(null)
-  const [selectedSuggestions, setSelectedSuggestions] = useState([])
+  const [skillSuggestions, setSkillSuggestions] = useState<SkillId[] | null>(
+    null,
+  )
+  const [selectedSuggestions, setSelectedSuggestions] = useState<SkillId[]>([])
   const [resumeText, setResumeText] = useState('')
   const [linkedinMessage, setLinkedinMessage] = useState('')
   const [linkedinError, setLinkedinError] = useState('')
   const [isReadingLinkedin, setIsReadingLinkedin] = useState(false)
-  const [linkedinSuggestions, setLinkedinSuggestions] = useState(null)
-  const [selectedLinkedinSkills, setSelectedLinkedinSkills] = useState([])
-  const [selectedLinkedinRoles, setSelectedLinkedinRoles] = useState([])
+  const [linkedinSuggestions, setLinkedinSuggestions] =
+    useState<LinkedInSuggestions | null>(null)
+  const [selectedLinkedinSkills, setSelectedLinkedinSkills] = useState<
+    SkillId[]
+  >([])
+  const [selectedLinkedinRoles, setSelectedLinkedinRoles] = useState<string[]>(
+    [],
+  )
   const [backupMessage, setBackupMessage] = useState('')
   const [backupError, setBackupError] = useState('')
-  const [pendingBackup, setPendingBackup] = useState(null)
+  const [pendingBackup, setPendingBackup] = useState<ParsedBackup | null>(null)
   const [isRestoringBackup, setIsRestoringBackup] = useState(false)
   const [isFormOpen, setIsFormOpen] = useState(false)
-  const [editingId, setEditingId] = useState(null)
+  const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [formError, setFormError] = useState('')
-  const dialogRef = useRef(null)
+  const dialogRef = useRef<HTMLDialogElement | null>(null)
   // Número da busca em andamento: se a pessoa disparar outra busca antes de
   // a anterior voltar, a resposta antiga é ignorada (ver runOnlineSearch).
   const searchRequestRef = useRef(0)
-  const searchPanelRef = useRef(null)
-  const searchInputRef = useRef(null)
+  const searchPanelRef = useRef<HTMLElement | null>(null)
+  const searchInputRef = useRef<HTMLInputElement | null>(null)
   const autoSearchStartedRef = useRef(false)
   const resumeReadResumedRef = useRef(false)
   const [autoSearchNotice, setAutoSearchNotice] = useState('')
   const seenJobsRef = useRef(loadSeenJobsState())
-  const [newJobIds, setNewJobIds] = useState(() => new Set())
+  const [newJobIds, setNewJobIds] = useState<Set<string>>(() => new Set())
   const [newJobsCount, setNewJobsCount] = useState(0)
-  const [compareIds, setCompareIds] = useState([])
+  const [compareIds, setCompareIds] = useState<string[]>([])
   const [compareMessage, setCompareMessage] = useState('')
-  const compareSectionRef = useRef(null)
+  const compareSectionRef = useRef<HTMLDivElement | null>(null)
   // Cópia do último plano de estudos calculado: sem ela, recarregar a
   // página apagava o plano até a próxima busca terminar.
   const [initialStudyPlanSnapshot] = useState(() => {
@@ -819,10 +948,10 @@ function App() {
       return null
     }
   })
-  const [toolPanel, setToolPanel] = useState(null)
+  const [toolPanel, setToolPanel] = useState<ToolPanel | null>(null)
   const [coverLetterText, setCoverLetterText] = useState('')
   const [copyMessage, setCopyMessage] = useState('')
-  const toolDialogRef = useRef(null)
+  const toolDialogRef = useRef<HTMLDialogElement | null>(null)
   const [weeklyGoal, setWeeklyGoal] = useState(() => loadWeeklyGoal())
   const [weeklyGoalInput, setWeeklyGoalInput] = useState(() =>
     String(loadWeeklyGoal()),
@@ -842,18 +971,22 @@ function App() {
       (typeof window !== 'undefined' && tabFromHash(window.location.hash)) ||
       DEFAULT_TAB,
   )
-  const tabRefs = useRef({})
-  const [appNotice, setAppNotice] = useState(null)
+  const tabRefs = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({})
+  const [appNotice, setAppNotice] = useState<AppNotice | null>(null)
   // Exclusão com desfazer: guarda a candidatura removida e a posição dela
   // por alguns segundos. Nada muda no armazenamento além da remoção já
   // persistida; desfazer reinsere o registro inteiro (histórico e linha
   // do tempo inclusos) e persiste de novo pelo caminho único.
-  const [deletedApplication, setDeletedApplication] = useState(null)
-  const deleteUndoTimerRef = useRef(null)
+  const [deletedApplication, setDeletedApplication] =
+    useState<DeletedApplication | null>(null)
+  const deleteUndoTimerRef = useRef<number | undefined>(undefined)
 
   // Troca de aba refletindo no hash (link direto e botão voltar funcionam);
   // focusTab devolve o foco para a aba ao navegar pelas setas do teclado.
-  function selectTab(tabId, { focusTab = false, push = true } = {}) {
+  function selectTab(
+    tabId: TabId,
+    { focusTab = false, push = true }: { focusTab?: boolean; push?: boolean } = {},
+  ) {
     setActiveTab(tabId)
     if (push && typeof window !== 'undefined') {
       window.history.pushState(null, '', hashForTab(tabId))
@@ -879,7 +1012,10 @@ function App() {
     }
   }, [])
 
-  function handleTabKeyDown(event, tabId) {
+  function handleTabKeyDown(
+    event: ReactKeyboardEvent<HTMLButtonElement>,
+    tabId: TabId,
+  ) {
     if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) {
       return
     }
@@ -898,15 +1034,15 @@ function App() {
     )
   }, [accessibility])
 
-  function updateAccessibility(patch) {
+  function updateAccessibility(patch: Partial<AccessibilityPreferences>) {
     setAccessibility((current) => ({ ...current, ...patch }))
   }
 
-  const accessibilityToggleRef = useRef(null)
+  const accessibilityToggleRef = useRef<HTMLButtonElement | null>(null)
 
   // Atalho de teclado: "/" foca a busca de vagas (fora de campos de texto).
   useEffect(() => {
-    function handleShortcut(event) {
+    function handleShortcut(event: globalThis.KeyboardEvent) {
       if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) {
         return
       }
@@ -996,7 +1132,7 @@ function App() {
   const hasProfile =
     profile.skills.length > 0 || profile.desiredRoles.length > 0
   const applicationMatches = useMemo(() => {
-    if (!hasProfile) return new Map()
+    if (!hasProfile) return new Map<string, MatchResult>()
     return new Map(
       applications.map((application) => [
         application.id,
@@ -1011,7 +1147,7 @@ function App() {
     () => filterApplications(applications, search, activeFilter),
     [applications, search, activeFilter],
   )
-  const applicationScore = (application) =>
+  const applicationScore = (application: Application) =>
     applicationMatches.get(application.id)?.score ?? null
   const {
     visible: scoredApplications,
@@ -1049,7 +1185,7 @@ function App() {
     minSalary: Number(jobMinSalary) || 0,
   })
   const jobMatches = useMemo(() => {
-    if (!hasProfile) return new Map()
+    if (!hasProfile) return new Map<string, MatchResult>()
     return new Map(
       uniqueJobs.map((job) => [
         job.id,
@@ -1060,13 +1196,16 @@ function App() {
       ]),
     )
   }, [uniqueJobs, profile, hasProfile])
-  const jobScore = (job) => jobMatches.get(job.id)?.score ?? null
+  const jobScore = (job: Job) => jobMatches.get(job.id)?.score ?? null
   // Vagas de compatibilidade parcial saem da lista principal e viram
   // sugestões em área própria ("Também podem interessar"); assim o filtro
   // de nota mínima não as esconde nem as conta como escondidas.
   const { primary: primaryJobs, suggestions: relatedJobs } = hasProfile
     ? partitionRelatedJobs(filteredJobs, (job) => jobMatches.get(job.id), profile)
-    : { primary: filteredJobs, suggestions: [] }
+    : {
+        primary: filteredJobs,
+        suggestions: [] as { item: Job; match: MatchResult | undefined; reasons: string[] }[],
+      }
   const studyMatches = hasProfile
     ? [...jobMatches.values(), ...applicationMatches.values()]
     : []
@@ -1081,7 +1220,7 @@ function App() {
   // antiga na tela) em vez de um vazio que parece erro.
   const savedStudyPlan =
     hasProfile && studyPlan.length === 0
-      ? parseStudyPlanSnapshot(initialStudyPlanSnapshot, profile.skills)
+      ? parseStudyPlanSnapshot(initialStudyPlanSnapshot ?? '', profile.skills)
       : null
   const displayedStudyPlan =
     studyPlan.length > 0 ? studyPlan : (savedStudyPlan?.plan ?? [])
@@ -1101,7 +1240,7 @@ function App() {
     if (!serialized) return
     // Compara sem a data: o plano é recalculado a cada renderização e
     // salvar de novo com horário novo criaria um ciclo de atualização.
-    const previous = parseStudyPlanSnapshot(initialStudyPlanSnapshot, profile.skills)
+    const previous = parseStudyPlanSnapshot(initialStudyPlanSnapshot ?? '', profile.skills)
     if (
       previous &&
       JSON.stringify(previous.plan) === JSON.stringify(studyPlan)
@@ -1138,7 +1277,7 @@ function App() {
   const stats = getDashboardStats(applications)
   const compareJobs = compareIds
     .map((id) => uniqueJobs.find((job) => job.id === id))
-    .filter(Boolean)
+    .filter((job): job is Job => Boolean(job))
   const weeklyProgress = getWeeklyGoalProgress(applications, weeklyGoal)
   // Contadores da navegação e dos filtros: a aba/filtro já diz quantos
   // itens há e onde algo pede ação, sem precisar entrar em cada tela.
@@ -1175,7 +1314,7 @@ function App() {
   // Único caminho de alteração das candidaturas: atualiza a tela e persiste
   // junto, para estado e localStorage nunca divergirem. Se salvar falhar
   // (cota/modo privado), avisa e para de tentar persistir nesta sessão.
-  function updateApplications(nextApplications) {
+  function updateApplications(nextApplications: Application[]) {
     setApplications(nextApplications)
 
     if (!canPersist) return
@@ -1195,7 +1334,7 @@ function App() {
 
   // Salva o perfil normalizado e sincroniza os campos de texto com o que foi
   // realmente gravado (ids canônicos viram rótulos, duplicados somem).
-  function applyProfile(nextProfile) {
+  function applyProfile(nextProfile: Profile) {
     try {
       const saved = saveProfile(nextProfile)
       setProfile(saved)
@@ -1220,7 +1359,7 @@ function App() {
 
   // Fluxo unificado: confirmar o currículo/LinkedIn (ou abrir o app com
   // perfil salvo) já leva à busca com a tag mais relevante do perfil.
-  function triggerAutoSearch(trigger, nextProfile) {
+  function triggerAutoSearch(trigger: AutoSearchTrigger, nextProfile: Profile) {
     const decision = decideAutoSearch({
       trigger,
       profile: nextProfile,
@@ -1245,7 +1384,7 @@ function App() {
     return true
   }
 
-  function handleProfileSubmit(event) {
+  function handleProfileSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     if (
@@ -1266,14 +1405,14 @@ function App() {
     })
   }
 
-  function handleRemoveProfileSkill(skill) {
+  function handleRemoveProfileSkill(skill: SkillId) {
     applyProfile({
       ...profile,
       skills: profile.skills.filter((item) => item !== skill),
     })
   }
 
-  function showSkillSuggestions(text) {
+  function showSkillSuggestions(text: string) {
     const suggestions = suggestSkillsFromText(text, profile.skills)
     setSkillSuggestions(suggestions)
     setSelectedSuggestions(suggestions)
@@ -1286,7 +1425,7 @@ function App() {
   // recarregamos nesta sessão e falhou de novo, mostramos a mensagem
   // amigável com botão de recarregar — sem loop de reload.
   // Devolve true quando o erro era de chunk e foi tratado aqui.
-  function handleResumeChunkError(error) {
+  function handleResumeChunkError(error: unknown) {
     const decision = decideChunkRecovery({
       error,
       alreadyReloaded: readSessionFlag(CHUNK_RELOAD_FLAG),
@@ -1321,7 +1460,7 @@ function App() {
 
   // Depois do reload de recuperação, lê o currículo guardado no
   // IndexedDB e mostra as sugestões de habilidades.
-  async function resumeStoredResumeRead(stored) {
+  async function resumeStoredResumeRead(stored: StoredResumeFile) {
     setIsReadingResume(true)
     try {
       const file = new File([stored.blob], stored.meta.name, {
@@ -1359,7 +1498,7 @@ function App() {
   // texto para sugerir habilidades. Se a leitura falhar, o anexo continua
   // válido — sugerir habilidade é bônus, não condição para anexar. As
   // sugestões nunca entram no perfil sem a pessoa confirmar.
-  async function handleResumeFileChange(event) {
+  async function handleResumeFileChange(event: { target: HTMLInputElement }) {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
@@ -1418,7 +1557,7 @@ function App() {
     showSkillSuggestions(resumeText)
   }
 
-  function handleToggleSuggestion(skillId) {
+  function handleToggleSuggestion(skillId: SkillId) {
     setSelectedSuggestions((current) =>
       current.includes(skillId)
         ? current.filter((item) => item !== skillId)
@@ -1427,7 +1566,7 @@ function App() {
   }
 
   function handleConfirmSuggestions() {
-    let saved = null
+    let saved: Profile | null = null
     if (selectedSuggestions.length > 0) {
       saved = applyProfile({
         ...profile,
@@ -1441,7 +1580,7 @@ function App() {
 
   // Importação do LinkedIn segue a mesma regra do currículo: lê localmente,
   // mostra sugestões e só grava no perfil o que a pessoa confirmar.
-  async function handleLinkedinFileChange(event) {
+  async function handleLinkedinFileChange(event: { target: HTMLInputElement }) {
     const files = [...(event.target.files ?? [])]
     event.target.value = ''
     if (files.length === 0) return
@@ -1491,7 +1630,7 @@ function App() {
     }
   }
 
-  function handleToggleLinkedinSkill(skill) {
+  function handleToggleLinkedinSkill(skill: SkillId) {
     setSelectedLinkedinSkills((current) =>
       current.includes(skill)
         ? current.filter((item) => item !== skill)
@@ -1499,7 +1638,7 @@ function App() {
     )
   }
 
-  function handleToggleLinkedinRole(role) {
+  function handleToggleLinkedinRole(role: string) {
     setSelectedLinkedinRoles((current) =>
       current.includes(role)
         ? current.filter((item) => item !== role)
@@ -1508,7 +1647,7 @@ function App() {
   }
 
   function handleConfirmLinkedinSuggestions() {
-    let saved = null
+    let saved: Profile | null = null
     if (selectedLinkedinSkills.length > 0 || selectedLinkedinRoles.length > 0) {
       saved = applyProfile({
         ...profile,
@@ -1542,7 +1681,7 @@ function App() {
     }
   }
 
-  function openResume(download) {
+  function openResume(download: boolean) {
     if (!resume) return
 
     const url = URL.createObjectURL(resume.blob)
@@ -1565,7 +1704,8 @@ function App() {
     setBackupMessage('')
 
     try {
-      let resumeBackup = null
+      let resumeBackup: { meta: StoredResumeFile['meta']; dataBase64: string } | null =
+        null
       if (resume) {
         const bytes = new Uint8Array(await resume.blob.arrayBuffer())
         resumeBackup = {
@@ -1603,7 +1743,7 @@ function App() {
     }
   }
 
-  async function handleBackupFileChange(event) {
+  async function handleBackupFileChange(event: { target: HTMLInputElement }) {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
@@ -1638,7 +1778,8 @@ function App() {
       let resumeNote = 'O currículo atual foi mantido.'
       if (pendingBackup.resume?.dataBase64) {
         const bytes = base64ToBytes(pendingBackup.resume.dataBase64)
-        const blob = new Blob([bytes], {
+        if (!bytes) throw new Error('O currículo do backup estava corrompido.')
+        const blob = new Blob([bytes.buffer as ArrayBuffer], {
           type: pendingBackup.resume.meta.type,
         })
         await saveResumeFile(blob, pendingBackup.resume.meta)
@@ -1674,7 +1815,7 @@ function App() {
     setIsFormOpen(true)
   }
 
-  function openEditForm(application) {
+  function openEditForm(application: Application) {
     setEditingId(application.id)
     setForm({
       title: application.title,
@@ -1694,7 +1835,7 @@ function App() {
     setFormError('')
   }
 
-  function handleSubmit(event) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     try {
@@ -1759,7 +1900,7 @@ function App() {
   // anterior que volte depois de uma mais nova (corrida clássica de rede).
   // Ao voltar, marca vagas nunca vistas com o selo "Nova" e guarda o
   // histórico de vistas para a próxima visita.
-  async function runOnlineSearch(query, location) {
+  async function runOnlineSearch(query: string, location: string) {
     const requestId = searchRequestRef.current + 1
     searchRequestRef.current = requestId
     setHasSearched(true)
@@ -1808,13 +1949,13 @@ function App() {
     }
   }
 
-  function handleOnlineSearch(event) {
+  function handleOnlineSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setAutoSearchNotice('')
     runOnlineSearch(onlineQuery, onlineLocation)
   }
 
-  function handleSearchTagClick(tag) {
+  function handleSearchTagClick(tag: string) {
     setOnlineQuery(tag)
     setAutoSearchNotice('')
     runOnlineSearch(tag, onlineLocation)
@@ -1822,7 +1963,7 @@ function App() {
 
   // "Acompanhar" uma vaga abre o formulário já preenchido com os dados dela;
   // nada é salvo até a pessoa confirmar no formulário.
-  function openTrackJob(job) {
+  function openTrackJob(job: Job) {
     setEditingId(null)
     setForm({
       ...EMPTY_FORM,
@@ -1839,7 +1980,7 @@ function App() {
     setIsFormOpen(true)
   }
 
-  function handleDelete(application) {
+  function handleDelete(application: Application) {
     const confirmed = window.confirm(
       `Excluir a vaga de ${application.title} na ${application.company}?`,
     )
@@ -1878,7 +2019,10 @@ function App() {
     setDeletedApplication(null)
   }
 
-  function handleQuickStatus(application, status) {
+  function handleQuickStatus(
+    application: Application,
+    status: ApplicationStatusId,
+  ) {
     updateApplications(
       applications.map((item) =>
         item.id === application.id
@@ -1888,7 +2032,7 @@ function App() {
     )
   }
 
-  function handleAddTimelineNote(application, text) {
+  function handleAddTimelineNote(application: Application, text: string) {
     updateApplications(
       applications.map((item) =>
         item.id === application.id ? addApplicationNote(item, text) : item,
@@ -1900,7 +2044,7 @@ function App() {
   // vez não ajuda a decidir e estoura a largura da tela. A barra fixa de
   // comparação (e não só o botão do cartão) mostra o efeito do clique,
   // porque o painel fica depois de todos os resultados.
-  function handleToggleCompare(job) {
+  function handleToggleCompare(job: Job) {
     const result = toggleCompareSelection(compareIds, job.id)
     setCompareIds(result.compareIds)
     setCompareMessage(result.message)
@@ -1912,11 +2056,14 @@ function App() {
       block: 'start',
     })
     compareSectionRef.current
-      ?.querySelector('[data-compare-heading]')
+      ?.querySelector<HTMLElement>('[data-compare-heading]')
       ?.focus({ preventScroll: true })
   }
 
-  function openCoverLetter(jobLike, match) {
+  function openCoverLetter(
+    jobLike: { title: string; company?: string },
+    match: MatchResult | null | undefined,
+  ) {
     setCoverLetterText(
       buildCoverLetter({ profile, job: jobLike, match }),
     )
@@ -1930,7 +2077,10 @@ function App() {
     })
   }
 
-  function openInterviewPrep(application, match) {
+  function openInterviewPrep(
+    application: Application,
+    match: MatchResult | null | undefined,
+  ) {
     setToolPanel({
       type: 'interview',
       title: `Preparação para entrevista — ${application.title}`,
@@ -1974,14 +2124,14 @@ function App() {
     )
   }
 
-  function handleSaveWeeklyGoal(event) {
+  function handleSaveWeeklyGoal(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const saved = saveWeeklyGoal(weeklyGoalInput)
     setWeeklyGoal(saved)
     setWeeklyGoalInput(String(saved))
   }
 
-  function handleDialogClick(event) {
+  function handleDialogClick(event: MouseEvent<HTMLDialogElement>) {
     if (event.target === dialogRef.current) closeForm()
   }
 
@@ -2577,7 +2727,7 @@ function App() {
                 <select
                   id="job-modality"
                   onChange={(event) => {
-                    setJobModality(event.target.value)
+                    setJobModality(event.target.value as ModalityFilter)
                     setVisibleJobCount(20)
                   }}
                   value={jobModality}
@@ -3247,7 +3397,7 @@ function App() {
                 maxLength={20000}
                 onChange={(event) => setResumeText(event.target.value)}
                 placeholder="Cole aqui o texto do currículo para eu sugerir suas habilidades..."
-                rows="4"
+                rows={4}
                 value={resumeText}
               />
             </label>
@@ -3701,7 +3851,7 @@ function App() {
             </div>
           </div>
           <p className="study-plan-first">
-            <strong>Comece por {displayedStudyPlan[0].label}:</strong> é a
+            <strong>Comece por {displayedStudyPlan[0]?.label}:</strong> é a
             habilidade que mais destrava vagas para o seu perfil agora.
           </p>
           <ol className="study-plan-list">
@@ -3876,8 +4026,8 @@ function App() {
         </div>
         <div
           aria-label={`Progresso da meta semanal: ${weeklyProgress.percent}%`}
-          aria-valuemax="100"
-          aria-valuemin="0"
+          aria-valuemax={100}
+          aria-valuemin={0}
           aria-valuenow={weeklyProgress.percent}
           className="weekly-goal-bar"
           role="progressbar"
@@ -3995,7 +4145,10 @@ function App() {
               <span>Status</span>
               <select
                 onChange={(event) =>
-                  setForm((current) => ({ ...current, status: event.target.value }))
+                  setForm((current) => ({
+                    ...current,
+                    status: event.target.value as ApplicationStatusId,
+                  }))
                 }
                 value={form.status}
               >
@@ -4041,7 +4194,7 @@ function App() {
                   }))
                 }
                 placeholder="Cole aqui o texto do anúncio: é ele que alimenta o cálculo de compatibilidade com seu perfil..."
-                rows="5"
+                rows={5}
                 value={form.description}
               />
             </label>
@@ -4053,7 +4206,7 @@ function App() {
                   setForm((current) => ({ ...current, notes: event.target.value }))
                 }
                 placeholder="Contato, próximos passos ou detalhes importantes..."
-                rows="3"
+                rows={3}
                 value={form.notes}
               />
             </label>
@@ -4130,7 +4283,7 @@ function App() {
                     onChange={(event) =>
                       setCoverLetterText(event.target.value)
                     }
-                    rows="14"
+                    rows={14}
                     value={coverLetterText}
                   />
                 </label>

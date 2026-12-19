@@ -1,14 +1,13 @@
-// Tipos centrais do Match Vagas (etapas 1 a 3 da migração para
+// Tipos centrais do Match Vagas (etapas 1 a 4 da migração para
 // TypeScript).
 //
-// Este arquivo é o vocabulário comum dos módulos já convertidos: vaga,
+// Este arquivo é o vocabulário comum dos módulos convertidos: vaga,
 // perfil, compatibilidade, fontes, candidaturas, currículo, abas,
 // acessibilidade, backup e alerta de vagas novas têm um formato só,
-// descrito aqui, em vez de cada módulo inventar o seu. Só a interface
-// (App.jsx/main.jsx) continua em JavaScript nesta etapa e será
-// convertida na próxima — até lá, quem chama o domínio a partir de
-// JavaScript não é conferido pelo compilador, por isso as validações
-// em tempo de execução (ex.: normalizeJob descartar item inválido,
+// descrito aqui, em vez de cada módulo inventar o seu. Com a interface
+// (App.tsx/main.tsx) convertida na etapa 4, quem chama o domínio é
+// conferido pelo compilador — mesmo assim, as validações em tempo de
+// execução (ex.: normalizeJob descartar item inválido,
 // score null sem dados, isValidApplication conferir o que veio do
 // localStorage) continuam existindo e não devem ser removidas achando
 // que "o tipo garante". Dado que entra de fora (localStorage, arquivo,
