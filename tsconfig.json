@@ -1,13 +1,10 @@
 {
-  // Etapas 1 a 4 da migração para TypeScript: o núcleo puro, os módulos
-  // de domínio, o restante fora da interface (backup, ferramentas de
-  // carreira, acessibilidade, abas, busca automática), as funções
-  // serverless (api/) e a interface (App.tsx/main.tsx) já convertidos
-  // são conferidos (src/**/*.ts, src/**/*.tsx e api/**/*.ts). Os testes
-  // continuam em JavaScript (rodam direto no Node) e os arquivos de
-  // configuração (vite.config.js) também; por isso allowJs/checkJs
-  // ficam desligados — ligar agora apontaria erros em código de teste
-  // que não faz parte da migração, sem dizer nada sobre o app.
+  // TypeScript de ponta a ponta (etapas 1 a 4 da migração) e, agora,
+  // as páginas públicas e a rota do app do Next.js (app/**/*.tsx) e a
+  // configuração dele (next.config.ts). Os testes continuam em
+  // JavaScript (rodam direto no Node) e fora do include; allowJs fica
+  // ligado porque o Next exige, mas nenhum arquivo .js do projeto é
+  // conferido por este tsconfig.
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
@@ -25,7 +22,34 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
-    "types": []
+    "types": [],
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
+    "allowJs": true,
+    "incremental": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ]
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "api/**/*.ts"]
+  "include": [
+    "app/**/*.ts",
+    "app/**/*.tsx",
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "api/**/*.ts",
+    "next.config.ts",
+    "next-env.d.ts",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
 }
