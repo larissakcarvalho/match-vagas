@@ -7,7 +7,7 @@ import {
   extractOdtText,
   extractRtfText,
   extractTextFromResumeBytes,
-} from './resumeText.js'
+} from './resumeText.ts'
 
 test('decodes UTF-8, UTF-16 and Windows-1252 text', () => {
   assert.equal(decodeTextBytes(strToU8('Currículo')), 'Currículo')

@@ -14,7 +14,21 @@
 export const CHUNK_RELOAD_FLAG = 'match-vagas.chunk-reloaded'
 export const PENDING_RESUME_READ_FLAG = 'match-vagas.pending-resume-read'
 
-export const CHUNK_LOAD_ERROR_CODE = 'chunk-load-failed'
+export const CHUNK_LOAD_ERROR_CODE = 'chunk-load-failed' as const
+
+// Erro de carregamento de chunk: um Error comum com o código que
+// isChunkLoadError reconhece sem depender do texto do navegador.
+export interface ChunkLoadError extends Error {
+  code: typeof CHUNK_LOAD_ERROR_CODE
+}
+
+// Armazenamento de sessão no formato mínimo usado pelas flags; o
+// sessionStorage do navegador satisfaz, e os testes injetam um falso.
+export interface SessionFlagStorage {
+  getItem(key: string): string | null
+  setItem(key: string, value: string): void
+  removeItem(key: string): void
+}
 
 const CHUNK_ERROR_PATTERNS = [
   /failed to fetch dynamically imported module/i,
@@ -40,21 +54,26 @@ const TECHNICAL_MESSAGE_PATTERNS = [
   /indexeddb/i,
 ]
 
-function errorChain(error) {
-  const chain = []
-  let current = error
+function errorChain(error: unknown): unknown[] {
+  const chain: unknown[] = []
+  let current: unknown = error
   while (current && chain.length < 5) {
     chain.push(current)
-    current = current.cause
+    current = (current as { cause?: unknown }).cause
   }
   return chain
 }
 
-export function isChunkLoadError(error) {
+export function isChunkLoadError(error: unknown): boolean {
   return errorChain(error).some((item) => {
-    if (item?.code === CHUNK_LOAD_ERROR_CODE) return true
-    if (item?.name === 'ChunkLoadError') return true
-    const message = typeof item?.message === 'string' ? item.message : ''
+    const candidate = item as
+      | { code?: unknown; name?: unknown; message?: unknown }
+      | null
+      | undefined
+    if (candidate?.code === CHUNK_LOAD_ERROR_CODE) return true
+    if (candidate?.name === 'ChunkLoadError') return true
+    const message =
+      typeof candidate?.message === 'string' ? candidate.message : ''
     return CHUNK_ERROR_PATTERNS.some((pattern) => pattern.test(message))
   })
 }
@@ -62,7 +81,7 @@ export function isChunkLoadError(error) {
 // Erro amigável para quando um módulo sob demanda não carrega. Quem
 // captura decide recarregar ou mostrar o botão; a mensagem já está em
 // pt-BR e deixa claro que o currículo anexado não se perdeu.
-export function createChunkLoadError(cause) {
+export function createChunkLoadError(cause?: unknown): ChunkLoadError {
   const error = new Error(
     'O app foi atualizado enquanto esta página estava aberta, então não ' +
       'consegui carregar o leitor do currículo. Seu currículo foi ' +
@@ -70,8 +89,7 @@ export function createChunkLoadError(cause) {
       'para eu terminar a leitura das habilidades.',
     { cause },
   )
-  error.code = CHUNK_LOAD_ERROR_CODE
-  return error
+  return Object.assign(error, { code: CHUNK_LOAD_ERROR_CODE })
 }
 
 // Decide o que fazer diante de um erro de leitura de arquivo:
@@ -79,7 +97,15 @@ export function createChunkLoadError(cause) {
 // - 'show-reload-button': erro de chunk, mas já recarregamos uma vez
 //   (recarregar de novo sozinho poderia virar loop);
 // - 'none': outro erro, tratado com a mensagem amigável normal.
-export function decideChunkRecovery({ error, alreadyReloaded = false } = {}) {
+export type ChunkRecoveryDecision =
+  | 'reload-once'
+  | 'show-reload-button'
+  | 'none'
+
+export function decideChunkRecovery({
+  error,
+  alreadyReloaded = false,
+}: { error?: unknown; alreadyReloaded?: boolean } = {}): ChunkRecoveryDecision {
   if (!isChunkLoadError(error)) return 'none'
   return alreadyReloaded ? 'show-reload-button' : 'reload-once'
 }
@@ -88,7 +114,10 @@ export function decideChunkRecovery({ error, alreadyReloaded = false } = {}) {
 // As mensagens que o próprio app cria já estão em português e passam
 // direto; texto técnico do navegador (inglês, URL, nome de exceção)
 // vira a mensagem de reserva de quem chamou.
-export function friendlyFileErrorMessage(error, fallback) {
+export function friendlyFileErrorMessage(
+  error: unknown,
+  fallback: string,
+): string {
   if (isChunkLoadError(error)) return createChunkLoadError(error).message
 
   const message = error instanceof Error ? error.message.trim() : ''
@@ -99,7 +128,7 @@ export function friendlyFileErrorMessage(error, fallback) {
   return message
 }
 
-function defaultStorage() {
+function defaultStorage(): SessionFlagStorage | null {
   try {
     return typeof sessionStorage === 'undefined' ? null : sessionStorage
   } catch {
@@ -112,7 +141,10 @@ function defaultStorage() {
 // privado, cota) são ignoradas — sem flag, a decisão cai para mostrar o
 // botão em vez de recarregar em loop apenas se a leitura da flag
 // funcionar; por isso quem chama só recarrega se conseguiu gravar.
-export function readSessionFlag(key, storage = defaultStorage()) {
+export function readSessionFlag(
+  key: string,
+  storage: SessionFlagStorage | null = defaultStorage(),
+): boolean {
   try {
     return storage?.getItem(key) === '1'
   } catch {
@@ -120,7 +152,10 @@ export function readSessionFlag(key, storage = defaultStorage()) {
   }
 }
 
-export function writeSessionFlag(key, storage = defaultStorage()) {
+export function writeSessionFlag(
+  key: string,
+  storage: SessionFlagStorage | null = defaultStorage(),
+): boolean {
   try {
     if (!storage) return false
     storage.setItem(key, '1')
@@ -130,7 +165,10 @@ export function writeSessionFlag(key, storage = defaultStorage()) {
   }
 }
 
-export function clearSessionFlag(key, storage = defaultStorage()) {
+export function clearSessionFlag(
+  key: string,
+  storage: SessionFlagStorage | null = defaultStorage(),
+): void {
   try {
     storage?.removeItem(key)
   } catch {

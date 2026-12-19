@@ -4,8 +4,9 @@
 // habilidade conhecida para o id canônico) para o resto do app sempre
 // receber um perfil no mesmo formato, venha ele da digitação, do currículo
 // ou da importação do LinkedIn.
-import { normalizeLinkedInUrl } from './linkedin.js'
+import { normalizeLinkedInUrl } from './linkedin.ts'
 import { getSkillLabel, normalizeSkillName, normalizeText } from './skills.ts'
+import type { Profile, ProfileInput, SkillId } from './types.ts'
 
 // A chave mantém o nome antigo do app (Trilha de Vagas) por
 // compatibilidade: renomear apagaria os dados já salvos no navegador.
@@ -15,19 +16,23 @@ const MAX_SKILLS = 50
 const MAX_DESIRED_ROLES = 10
 const MAX_ITEM_LENGTH = 60
 
-export const EMPTY_PROFILE = { skills: [], desiredRoles: [], linkedinUrl: '' }
+export const EMPTY_PROFILE: Profile = {
+  skills: [],
+  desiredRoles: [],
+  linkedinUrl: '',
+}
 
 // Separa uma lista digitada ("React, Node.js; MySQL") em itens limpos.
-export function parseProfileList(value) {
+export function parseProfileList(value: unknown): string[] {
   return String(value || '')
     .split(/[,;\n]/)
     .map((item) => item.trim())
     .filter(Boolean)
 }
 
-function normalizeSkills(skills) {
-  const normalized = []
-  const seen = new Set()
+function normalizeSkills(skills: unknown[]): SkillId[] {
+  const normalized: SkillId[] = []
+  const seen = new Set<string>()
 
   for (const skill of skills) {
     if (typeof skill !== 'string') continue
@@ -48,9 +53,9 @@ function normalizeSkills(skills) {
   return normalized
 }
 
-function normalizeDesiredRoles(desiredRoles) {
-  const normalized = []
-  const seen = new Set()
+function normalizeDesiredRoles(desiredRoles: unknown[]): string[] {
+  const normalized: string[] = []
+  const seen = new Set<string>()
 
   for (const role of desiredRoles) {
     if (typeof role !== 'string') continue
@@ -74,7 +79,7 @@ export function createProfile({
   skills = [],
   desiredRoles = [],
   linkedinUrl = '',
-} = {}) {
+}: ProfileInput = {}): Profile {
   return {
     skills: normalizeSkills(Array.isArray(skills) ? skills : []),
     desiredRoles: normalizeDesiredRoles(
@@ -85,23 +90,38 @@ export function createProfile({
   }
 }
 
-function isValidProfile(profile) {
+// Perfil como pode estar salvo: linkedinUrl falta em registros antigos.
+type StoredProfile = Omit<Profile, 'linkedinUrl'> & {
+  linkedinUrl?: string
+}
+
+function isValidProfile(profile: unknown): profile is StoredProfile {
+  const candidate = profile as Partial<StoredProfile> | null
   return (
-    profile !== null &&
-    typeof profile === 'object' &&
-    Array.isArray(profile.skills) &&
-    profile.skills.every((skill) => typeof skill === 'string') &&
-    Array.isArray(profile.desiredRoles) &&
-    profile.desiredRoles.every((role) => typeof role === 'string') &&
+    candidate !== null &&
+    typeof candidate === 'object' &&
+    Array.isArray(candidate.skills) &&
+    candidate.skills.every((skill) => typeof skill === 'string') &&
+    Array.isArray(candidate.desiredRoles) &&
+    candidate.desiredRoles.every((role) => typeof role === 'string') &&
     // Perfis salvos antes do campo LinkedIn não o têm; continuam válidos.
-    (profile.linkedinUrl === undefined ||
-      typeof profile.linkedinUrl === 'string')
+    (candidate.linkedinUrl === undefined ||
+      typeof candidate.linkedinUrl === 'string')
   )
 }
 
 // Diferente das candidaturas, um perfil salvo inválido não bloqueia o app:
 // ele é simplesmente ignorado e a pessoa preenche de novo.
-export function loadProfile(storage = globalThis.localStorage) {
+// Armazenamento no formato mínimo usado aqui; o localStorage do
+// navegador satisfaz, e os testes injetam um falso.
+export interface ProfileStorage {
+  getItem(key: string): string | null
+  setItem(key: string, value: string): void
+}
+
+export function loadProfile(
+  storage: ProfileStorage = globalThis.localStorage,
+): Profile {
   try {
     const serialized = storage.getItem(PROFILE_STORAGE_KEY)
     if (serialized === null) return { ...EMPTY_PROFILE }
@@ -115,7 +135,10 @@ export function loadProfile(storage = globalThis.localStorage) {
   }
 }
 
-export function saveProfile(profile, storage = globalThis.localStorage) {
+export function saveProfile(
+  profile: ProfileInput,
+  storage: ProfileStorage = globalThis.localStorage,
+): Profile {
   const normalized = createProfile(profile)
 
   try {
@@ -133,6 +156,6 @@ export function saveProfile(profile, storage = globalThis.localStorage) {
 }
 
 // Rótulo de exibição de uma habilidade do perfil (canônica ou digitada).
-export function getProfileSkillLabel(skill) {
+export function getProfileSkillLabel(skill: SkillId): string {
   return getSkillLabel(skill)
 }

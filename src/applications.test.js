@@ -7,7 +7,7 @@ import {
   loadApplications,
   saveApplications,
   STORAGE_KEY,
-} from './applications.js'
+} from './applications.ts'
 
 const applications = [
   {

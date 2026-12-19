@@ -1,6 +1,7 @@
 import { unzipSync } from 'fflate'
 import { normalizeSkillName, normalizeText } from './skills.ts'
-import { decodeTextBytes } from './resumeText.js'
+import { decodeTextBytes } from './resumeText.ts'
+import type { Profile, SkillId } from './types.ts'
 
 // Integração legítima com o LinkedIn: a pessoa importa a exportação dos
 // próprios dados (ZIP ou CSVs Skills/Positions). Sem scraping, sem login
@@ -17,12 +18,12 @@ const MAX_SUGGESTED_SKILLS = 50
 const MAX_SUGGESTED_ROLES = 10
 const MAX_ITEM_LENGTH = 60
 
-export function normalizeLinkedInUrl(value) {
+export function normalizeLinkedInUrl(value: unknown): string {
   const raw = String(value || '').trim()
   if (!raw) return ''
 
   const withProtocol = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`
-  let url
+  let url: URL
   try {
     url = new URL(withProtocol)
   } catch {
@@ -35,9 +36,9 @@ export function normalizeLinkedInUrl(value) {
   const match = /^\/in\/([^/]+)\/?$/.exec(url.pathname)
   if (!match) return ''
 
-  let slug
+  let slug: string
   try {
-    slug = decodeURIComponent(match[1]).trim()
+    slug = decodeURIComponent(match[1] ?? '').trim()
   } catch {
     return ''
   }
@@ -46,7 +47,7 @@ export function normalizeLinkedInUrl(value) {
   return `https://www.linkedin.com/in/${encodeURIComponent(slug)}`
 }
 
-function detectDelimiter(text) {
+function detectDelimiter(text: string): string {
   const firstLine = text.split(/\r\n|\n|\r/, 1)[0] ?? ''
   const candidates = [',', ';', '\t']
   let best = ','
@@ -76,13 +77,13 @@ function detectDelimiter(text) {
 
 // Parser CSV suficiente para a exportação do LinkedIn: aspas, vírgulas e
 // quebras de linha dentro de campos, aspas duplicadas, BOM e CRLF.
-export function parseCsv(text) {
+export function parseCsv(text: unknown): string[][] {
   const source = String(text || '').replace(/^\uFEFF/, '')
   if (!source.trim()) return []
 
   const delimiter = detectDelimiter(source)
-  const rows = []
-  let row = []
+  const rows: string[][] = []
+  let row: string[] = []
   let field = ''
   let inQuotes = false
 
@@ -124,20 +125,24 @@ export function parseCsv(text) {
   return rows.filter((cells) => cells.some((cell) => cell.trim() !== ''))
 }
 
-function normalizeHeader(value) {
+function normalizeHeader(value: string): string {
   return normalizeText(value).trim()
 }
 
-function findColumn(headers, aliases) {
+function findColumn(headers: string[], aliases: string[]): number {
   const normalizedAliases = aliases.map(normalizeHeader)
   return headers.findIndex((header) =>
     normalizedAliases.includes(normalizeHeader(header)),
   )
 }
 
-function uniqueItems(items, limit, keyForItem = normalizeText) {
-  const result = []
-  const seen = new Set()
+function uniqueItems(
+  items: (string | undefined)[],
+  limit: number,
+  keyForItem: (item: string) => string = normalizeText,
+): string[] {
+  const result: string[] = []
+  const seen = new Set<string>()
   for (const item of items) {
     const trimmed = String(item || '')
       .trim()
@@ -161,12 +166,17 @@ const DESCRIPTION_HEADERS = ['description', 'descricao', 'resumo']
 // cabeçalhos (em inglês ou português, conforme o idioma da conta), porque a
 // exportação do LinkedIn traz dezenas de arquivos e só Skills/Positions
 // interessam aqui.
-function classifyCsv(name, rows) {
+type LinkedInCsvKind = 'skills' | 'positions'
+
+function classifyCsv(
+  name: string,
+  rows: string[][],
+): LinkedInCsvKind | null {
   const basename = String(name || '')
     .replaceAll('\\', '/')
     .split('/')
     .pop()
-    .toLowerCase()
+    ?.toLowerCase() ?? ''
   if (basename === 'skills.csv' || basename.includes('habilidade')) {
     return 'skills'
   }
@@ -187,9 +197,9 @@ function classifyCsv(name, rows) {
   return null
 }
 
-function parseSkillsRows(rows) {
+function parseSkillsRows(rows: string[][]): string[] {
   if (rows.length === 0) return []
-  const column = findColumn(rows[0], SKILL_HEADERS)
+  const column = findColumn(rows[0] ?? [], SKILL_HEADERS)
   const startRow = column >= 0 ? 1 : 0
   const valueColumn = column >= 0 ? column : 0
   return uniqueItems(
@@ -199,10 +209,13 @@ function parseSkillsRows(rows) {
   )
 }
 
-function parsePositionsRows(rows) {
+function parsePositionsRows(rows: string[][]): {
+  roles: string[]
+  text: string
+} {
   if (rows.length === 0) return { roles: [], text: '' }
-  const titleColumn = findColumn(rows[0], TITLE_HEADERS)
-  const descriptionColumn = findColumn(rows[0], DESCRIPTION_HEADERS)
+  const titleColumn = findColumn(rows[0] ?? [], TITLE_HEADERS)
+  const descriptionColumn = findColumn(rows[0] ?? [], DESCRIPTION_HEADERS)
   const startRow = titleColumn >= 0 ? 1 : 0
   const valueColumn = titleColumn >= 0 ? titleColumn : 0
   const dataRows = rows.slice(startRow)
@@ -222,13 +235,29 @@ function parsePositionsRows(rows) {
   }
 }
 
+// Arquivo CSV da exportação já lido como texto.
+export interface LinkedInCsvFile {
+  name: string
+  text: string
+}
+
+// Resultado bruto da importação, antes de virar sugestão confirmável.
+export interface LinkedInImport {
+  skills: string[]
+  roles: string[]
+  positionText: string
+  foundFiles: string[]
+}
+
 // Recebe [{ name, text }] e devolve habilidades/cargos brutos encontrados
 // nos CSVs reconhecidos da exportação.
-export function parseLinkedInCsvFiles(files) {
-  const skills = []
-  const roles = []
-  const positionTexts = []
-  const foundFiles = []
+export function parseLinkedInCsvFiles(
+  files: LinkedInCsvFile[],
+): LinkedInImport {
+  const skills: string[] = []
+  const roles: string[] = []
+  const positionTexts: string[] = []
+  const foundFiles: string[] = []
 
   for (const file of files) {
     const rows = parseCsv(file.text)
@@ -258,11 +287,13 @@ export function parseLinkedInCsvFiles(files) {
 
 // Descompacta só os CSVs relevantes, conferindo tamanho declarado de cada
 // arquivo antes de extrair — o restante do ZIP nem é lido.
-export function extractLinkedInZip(bytes) {
+export function extractLinkedInZip(
+  bytes: Uint8Array | ArrayBuffer,
+): LinkedInImport {
   const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
   let csvCount = 0
   let totalCsvBytes = 0
-  let entries
+  let entries: Record<string, Uint8Array>
 
   try {
     entries = unzipSync(data, {
@@ -271,7 +302,7 @@ export function extractLinkedInZip(bytes) {
           .replaceAll('\\', '/')
           .split('/')
           .pop()
-          .toLowerCase()
+          ?.toLowerCase() ?? ''
         const isRelevant =
           basename === 'skills.csv' ||
           basename === 'positions.csv' ||
@@ -292,7 +323,10 @@ export function extractLinkedInZip(bytes) {
       },
     })
   } catch (error) {
-    if (error?.message === 'linkedin-export-too-large') {
+    if (
+      (error as { message?: unknown })?.message ===
+      'linkedin-export-too-large'
+    ) {
       throw new Error(
         'Esta exportação do LinkedIn é grande demais para ler com segurança. ' +
           'Importe apenas os arquivos Skills.csv e Positions.csv.',
@@ -313,7 +347,7 @@ export function extractLinkedInZip(bytes) {
   )
 }
 
-function mergeLinkedInImports(imports) {
+function mergeLinkedInImports(imports: LinkedInImport[]): LinkedInImport {
   return {
     skills: uniqueItems(
       imports.flatMap((item) => item.skills),
@@ -334,14 +368,25 @@ function mergeLinkedInImports(imports) {
 
 // Recebe os File escolhidos (ZIP da exportação e/ou CSVs soltos) e lê
 // tudo localmente.
-export async function parseLinkedInImportFiles(files) {
+// Arquivo escolhido pela pessoa, no formato mínimo que a importação
+// usa. Um File do navegador satisfaz este tipo.
+export interface LinkedInImportFileLike {
+  name?: unknown
+  size?: unknown
+  arrayBuffer(): Promise<ArrayBuffer>
+}
+
+export async function parseLinkedInImportFiles(
+  files: Iterable<LinkedInImportFileLike>,
+): Promise<LinkedInImport> {
   const selected = [...files]
   if (selected.length === 0) {
     throw new Error('Escolha o ZIP da exportação do LinkedIn ou os CSVs Skills.csv e Positions.csv.')
   }
 
   const totalSize = selected.reduce(
-    (sum, file) => sum + (Number.isFinite(file?.size) ? file.size : 0),
+    (sum, file) =>
+      sum + (Number.isFinite(file?.size) ? (file.size as number) : 0),
     0,
   )
   if (totalSize > MAX_LINKEDIN_IMPORT_BYTES) {
@@ -350,7 +395,7 @@ export async function parseLinkedInImportFiles(files) {
     )
   }
 
-  const imports = []
+  const imports: LinkedInImport[] = []
   for (const file of selected) {
     const name = typeof file?.name === 'string' ? file.name : ''
     const lowerName = name.toLowerCase()
@@ -359,10 +404,10 @@ export async function parseLinkedInImportFiles(files) {
         `"${name || 'Arquivo'}" não é ZIP nem CSV. Importe a exportação do LinkedIn em ZIP ou os arquivos Skills.csv e Positions.csv.`,
       )
     }
-    if (!Number.isFinite(file.size) || file.size <= 0) {
+    if (!Number.isFinite(file.size) || (file.size as number) <= 0) {
       throw new Error(`"${name}" parece estar vazio. Escolha outro arquivo.`)
     }
-    if (file.size > MAX_LINKEDIN_IMPORT_BYTES) {
+    if ((file.size as number) > MAX_LINKEDIN_IMPORT_BYTES) {
       throw new Error(
         `"${name}" passa do limite de 25 MB. Importe apenas os arquivos Skills.csv e Positions.csv da exportação.`,
       )
@@ -390,7 +435,15 @@ export async function parseLinkedInImportFiles(files) {
 // Transforma a importação em sugestões confirmáveis: habilidades conhecidas
 // viram ids canônicos, as demais ficam como estão no LinkedIn; nada que já
 // está no perfil é sugerido de novo.
-export function suggestFromLinkedInImport(imported, profile = {}) {
+export interface LinkedInSuggestions {
+  skills: SkillId[]
+  roles: string[]
+}
+
+export function suggestFromLinkedInImport(
+  imported: Partial<LinkedInImport> | null | undefined,
+  profile: Partial<Profile> = {},
+): LinkedInSuggestions {
   const currentSkills = new Set(
     (profile.skills ?? []).map((skill) => normalizeText(skill)),
   )
@@ -398,8 +451,8 @@ export function suggestFromLinkedInImport(imported, profile = {}) {
     (profile.desiredRoles ?? []).map((role) => normalizeText(role)),
   )
 
-  const skills = []
-  const seenSkills = new Set()
+  const skills: SkillId[] = []
+  const seenSkills = new Set<string>()
   for (const rawSkill of imported?.skills ?? []) {
     const skill = normalizeSkillName(rawSkill) ?? String(rawSkill).trim()
     const key = normalizeText(skill)

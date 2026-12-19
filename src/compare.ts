@@ -11,7 +11,16 @@ export const MAX_COMPARE_JOBS = 3
 // Alterna uma vaga na seleção. Devolve a nova lista e, quando o limite
 // impede adicionar, a mensagem que a interface deve mostrar — sem isso o
 // clique pareceria não fazer nada.
-export function toggleCompareSelection(compareIds, jobId) {
+export interface ToggleCompareResult {
+  compareIds: string[]
+  message: string
+  added: boolean
+}
+
+export function toggleCompareSelection(
+  compareIds: string[] | null | undefined,
+  jobId: string,
+): ToggleCompareResult {
   const current = Array.isArray(compareIds) ? compareIds : []
 
   if (current.includes(jobId)) {
@@ -36,7 +45,10 @@ export function toggleCompareSelection(compareIds, jobId) {
 // Depois de uma nova busca, mantém só as vagas selecionadas que ainda
 // existem nos resultados. Antes a seleção era apagada inteira a cada
 // busca, então comparar "sumia" sem explicação.
-export function pruneCompareSelection(compareIds, jobs) {
+export function pruneCompareSelection(
+  compareIds: string[] | null | undefined,
+  jobs: readonly { id: string }[] | null | undefined,
+): string[] {
   const availableIds = new Set((jobs ?? []).map((job) => job.id))
   return (Array.isArray(compareIds) ? compareIds : []).filter((id) =>
     availableIds.has(id),
@@ -45,7 +57,7 @@ export function pruneCompareSelection(compareIds, jobs) {
 
 // Texto da barra de comparação: a pessoa precisa saber quantas já
 // escolheu e qual é o próximo passo, sem rolar até o fim da página.
-export function describeCompareSelection(count) {
+export function describeCompareSelection(count: number): string {
   if (count <= 0) return ''
   if (count === 1) {
     return '1 vaga selecionada para comparar. Selecione mais 1 ou 2 nos cartões para ver lado a lado.'

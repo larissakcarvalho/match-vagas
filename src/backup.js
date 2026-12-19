@@ -1,12 +1,12 @@
-import { isValidApplication } from './applications.js'
-import { createProfile } from './profile.js'
-import { isValidResumeMeta } from './resume.js'
+import { isValidApplication } from './applications.ts'
+import { createProfile } from './profile.ts'
+import { isValidResumeMeta } from './resume.ts'
 
 // Backup dos dados do Match Vagas em um arquivo JSON que a própria pessoa
 // guarda onde quiser (computador, nuvem, e-mail para si mesma). Este módulo
 // é lógica pura: montar, serializar e validar o backup. O download e a
 // leitura do arquivo escolhido ficam na interface (App.jsx), e o currículo
-// restaurado volta para o IndexedDB (resumeStorage.js). Nada aqui faz
+// restaurado volta para o IndexedDB (resumeStorage.ts). Nada aqui faz
 // requisição de rede: o backup nunca sai do aparelho por conta do app.
 
 export const BACKUP_FORMAT = 'match-vagas-backup'

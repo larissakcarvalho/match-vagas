@@ -1,9 +1,10 @@
 import { unzipSync } from 'fflate'
-import { createChunkLoadError } from './chunkReload.js'
-import { getResumeFormat, RESUME_FORMATS } from './resume.js'
+import { createChunkLoadError } from './chunkReload.ts'
+import { getResumeFormat, RESUME_FORMATS } from './resume.ts'
+import type { ResumeFileLike, ResumeFormatId } from './types.ts'
 
 // Leitura local do texto do currículo para sugerir habilidades. PDF usa
-// pdf.js (import dinâmico em pdfText.js); DOCX/ODT são ZIPs com XML;
+// pdf.js (import dinâmico em pdfText.ts); DOCX/ODT são ZIPs com XML;
 // RTF e TXT são texto com marcação ou puro. Nada sai do navegador.
 
 // Teto para o XML descompactado de DOCX/ODT: um currículo legítimo tem
@@ -14,7 +15,7 @@ const MAX_UNCOMPRESSED_XML_BYTES = 20 * 1024 * 1024
 // Detecta a codificação pelo BOM (UTF-16) e tenta UTF-8 estrito antes de
 // cair para Windows-1252: currículo antigo em português sem acento quebrado
 // vale mais que um erro de leitura.
-export function decodeTextBytes(bytes) {
+export function decodeTextBytes(bytes: Uint8Array | ArrayBuffer): string {
   const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
 
   if (data[0] === 0xff && data[1] === 0xfe) {
@@ -32,10 +33,10 @@ export function decodeTextBytes(bytes) {
   }
 }
 
-function decodeXmlEntities(text) {
+function decodeXmlEntities(text: string): string {
   return text.replace(
     /&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi,
-    (entity, code) => {
+    (entity: string, code: string) => {
       const lower = code.toLowerCase()
       if (lower === 'amp') return '&'
       if (lower === 'lt') return '<'
@@ -51,22 +52,22 @@ function decodeXmlEntities(text) {
   )
 }
 
-function cleanExtractedText(text) {
+function cleanExtractedText(text: string): string {
   return text
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
 }
 
-export function extractDocxText(xml) {
+export function extractDocxText(xml: unknown): string {
   const withoutDeletedText = String(xml || '')
     .replace(/<w:del\b[^>]*>[\s\S]*?<\/w:del>/gi, '')
     .replace(/<w:instrText\b[^>]*>[\s\S]*?<\/w:instrText>/gi, '')
 
-  const parts = []
+  const parts: string[] = []
   const tokenPattern =
     /<w:t\b[^>]*>([\s\S]*?)<\/w:t>|<w:tab\b[^>]*\/>|<w:(?:br|cr)\b[^>]*\/>|<\/w:p>/gi
-  let match
+  let match: RegExpExecArray | null
   while ((match = tokenPattern.exec(withoutDeletedText)) !== null) {
     if (match[1] !== undefined) parts.push(decodeXmlEntities(match[1]))
     else if (/^<w:tab/i.test(match[0])) parts.push('\t')
@@ -76,7 +77,7 @@ export function extractDocxText(xml) {
   return cleanExtractedText(parts.join(''))
 }
 
-export function extractOdtText(xml) {
+export function extractOdtText(xml: unknown): string {
   const text = String(xml || '')
     .replace(/<office:meta\b[^>]*>[\s\S]*?<\/office:meta>/gi, '')
     .replace(/<text:line-break\b[^>]*\/>/gi, '\n')
@@ -112,7 +113,7 @@ const RTF_SKIPPED_DESTINATIONS = new Set([
   'revtbl',
 ])
 
-function decodeRtfByte(hex) {
+function decodeRtfByte(hex: string): string {
   return new TextDecoder('windows-1252').decode(
     new Uint8Array([Number.parseInt(hex, 16)]),
   )
@@ -120,17 +121,26 @@ function decodeRtfByte(hex) {
 
 // Conversor RTF básico: mantém o texto visível, ignora tabelas de fontes,
 // estilos, imagens e outros destinos que não são conteúdo do currículo.
-export function extractRtfText(rtf) {
+export function extractRtfText(rtf: unknown): string {
   const source = String(rtf || '')
-  const parts = []
-  const stack = [{ skip: false, unicodeFallback: 1, firstToken: true }]
+  const parts: string[] = []
+  interface RtfGroupState {
+    skip: boolean
+    unicodeFallback: number
+    firstToken: boolean
+  }
+  const stack: RtfGroupState[] = [
+    { skip: false, unicodeFallback: 1, firstToken: true },
+  ]
   let index = 0
   let fallbackToSkip = 0
 
-  const current = () => stack[stack.length - 1]
+  const current = (): RtfGroupState =>
+    stack[stack.length - 1] as RtfGroupState
 
   while (index < source.length) {
-    const char = source[index]
+    // index está sempre dentro da string pelo laço acima.
+    const char = source[index] as string
 
     if (char === '{') {
       stack.push({ ...current(), firstToken: true })
@@ -192,7 +202,7 @@ export function extractRtfText(rtf) {
         continue
       }
 
-      const word = wordMatch[1].toLowerCase()
+      const word = (wordMatch[1] ?? '').toLowerCase()
       const argument = wordMatch[2] ? Number.parseInt(wordMatch[2], 10) : null
       index += 1 + wordMatch[0].length
 
@@ -227,8 +237,12 @@ export function extractRtfText(rtf) {
   return cleanExtractedText(parts.join(''))
 }
 
-function extractXmlFromZip(bytes, expectedPath, formatLabel) {
-  let entries
+function extractXmlFromZip(
+  bytes: Uint8Array,
+  expectedPath: string,
+  formatLabel: string,
+): string {
+  let entries: Record<string, Uint8Array>
   try {
     entries = unzipSync(bytes, {
       filter: (file) => {
@@ -241,7 +255,7 @@ function extractXmlFromZip(bytes, expectedPath, formatLabel) {
       },
     })
   } catch (error) {
-    if (error?.message === 'xml-too-large') {
+    if ((error as { message?: unknown })?.message === 'xml-too-large') {
       throw new Error(
         `O conteúdo interno deste ${formatLabel} é grande demais para ler com segurança. ` +
           'Exporte uma versão menor ou cole o texto do currículo abaixo.',
@@ -263,10 +277,13 @@ function extractXmlFromZip(bytes, expectedPath, formatLabel) {
     )
   }
 
-  return decodeTextBytes(entries[entryName])
+  return decodeTextBytes(entries[entryName] as Uint8Array)
 }
 
-export function extractTextFromResumeBytes(bytes, format) {
+export function extractTextFromResumeBytes(
+  bytes: Uint8Array | ArrayBuffer,
+  format: ResumeFormatId,
+): string {
   const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
 
   if (format === 'txt') return cleanExtractedText(decodeTextBytes(data))
@@ -286,13 +303,15 @@ export function extractTextFromResumeBytes(bytes, format) {
 }
 
 // Recebe o File escolhido e devolve o texto extraído localmente.
-export async function extractResumeText(file) {
+export async function extractResumeText(
+  file: ResumeFileLike & { arrayBuffer(): Promise<ArrayBuffer> },
+): Promise<string> {
   const format = getResumeFormat(file)
   if (!format) {
     throw new Error('Formato de currículo não aceito para leitura.')
   }
 
-  let data
+  let data: ArrayBuffer
   try {
     data = await file.arrayBuffer()
   } catch (error) {
@@ -304,13 +323,13 @@ export async function extractResumeText(file) {
   }
 
   if (format === 'pdf') {
-    let pdfText
+    let pdfText: typeof import('./pdfText.ts')
     try {
       // Import dinâmico: o leitor de PDF é um chunk separado. Se a
       // página é de uma versão anterior e houve deploy, esse arquivo
       // pode não existir mais (404) — quem chama recarrega a página
       // uma vez em vez de mostrar o erro cru do navegador.
-      pdfText = await import('./pdfText.js')
+      pdfText = await import('./pdfText.ts')
     } catch (error) {
       throw createChunkLoadError(error)
     }

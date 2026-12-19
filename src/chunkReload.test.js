@@ -10,7 +10,7 @@ import {
   PENDING_RESUME_READ_FLAG,
   readSessionFlag,
   writeSessionFlag,
-} from './chunkReload.js'
+} from './chunkReload.ts'
 
 // O erro exato reportado no site publicado após o deploy.
 const reportedError = new TypeError(

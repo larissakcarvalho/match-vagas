@@ -8,7 +8,7 @@ import {
   parseLinkedInCsvFiles,
   parseLinkedInImportFiles,
   suggestFromLinkedInImport,
-} from './linkedin.js'
+} from './linkedin.ts'
 
 test('normalizes only LinkedIn profile URLs', () => {
   assert.equal(

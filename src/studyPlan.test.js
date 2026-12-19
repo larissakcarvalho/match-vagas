@@ -5,7 +5,7 @@ import {
   parseStudyPlanSnapshot,
   serializeStudyPlanSnapshot,
   summarizeStudyMatches,
-} from './studyPlan.js'
+} from './studyPlan.ts'
 
 function match({ score, have = [], missing = [], required, roleBonus = false }) {
   return {

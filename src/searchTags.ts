@@ -1,4 +1,5 @@
 import { getSkillLabel, normalizeText, SKILLS } from './skills.ts'
+import type { Profile, SkillId } from './types.ts'
 
 // Tags de busca sugeridas a partir do perfil (habilidades confirmadas,
 // vindas da leitura do currículo, da importação do LinkedIn ou digitadas,
@@ -50,8 +51,8 @@ const MAIN_SKILL_IDS = [
 
 const knownSkillIds = new Set(SKILLS.map((skill) => skill.id))
 
-function mainSkillsFirst(skills) {
-  const rank = (skill) => {
+function mainSkillsFirst(skills: SkillId[]): SkillId[] {
+  const rank = (skill: SkillId): number => {
     const index = MAIN_SKILL_IDS.indexOf(skill)
     return index === -1 ? MAIN_SKILL_IDS.length : index
   }
@@ -64,13 +65,16 @@ function mainSkillsFirst(skills) {
     .map(({ skill }) => skill)
 }
 
-function skillSearchTerm(skill) {
+function skillSearchTerm(skill: SkillId): string {
   // Para habilidades conhecidas usa o rótulo (ex.: "Node.js"); para as
   // digitadas fora do dicionário, usa o texto como a pessoa escreveu.
   return knownSkillIds.has(skill) ? getSkillLabel(skill) : skill
 }
 
-export function suggestSearchTags(profile, limit = MAX_TAGS) {
+export function suggestSearchTags(
+  profile: Partial<Profile> | null | undefined,
+  limit: number = MAX_TAGS,
+): string[] {
   const skills = Array.isArray(profile?.skills) ? profile.skills : []
   const desiredRoles = Array.isArray(profile?.desiredRoles)
     ? profile.desiredRoles
@@ -78,7 +82,7 @@ export function suggestSearchTags(profile, limit = MAX_TAGS) {
   if (skills.length === 0 && desiredRoles.length === 0) return []
 
   const orderedSkills = mainSkillsFirst(skills)
-  const candidates = []
+  const candidates: string[] = []
 
   for (const role of desiredRoles) {
     candidates.push(role.trim())
@@ -95,8 +99,8 @@ export function suggestSearchTags(profile, limit = MAX_TAGS) {
     candidates.push(skillSearchTerm(skill))
   }
 
-  const seen = new Set()
-  const tags = []
+  const seen = new Set<string>()
+  const tags: string[] = []
   for (const candidate of candidates) {
     const tag = candidate.trim().replace(/\s+/g, ' ')
     const key = normalizeText(tag)

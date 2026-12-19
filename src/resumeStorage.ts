@@ -1,8 +1,9 @@
-import { isValidResumeMeta } from './resume.js'
+import { isValidResumeMeta } from './resume.ts'
+import type { ResumeMeta } from './types.ts'
 
 // Guarda o arquivo do currículo no IndexedDB do navegador. O arquivo nunca
 // sai do aparelho: nada aqui faz requisição de rede. Este módulo só roda
-// no navegador; os testes em Node usam apenas resume.js.
+// no navegador; os testes em Node usam apenas resume.ts.
 
 // A chave mantém o nome antigo do app (Trilha de Vagas) por
 // compatibilidade: renomear apagaria os dados já salvos no navegador.
@@ -11,7 +12,7 @@ const DATABASE_VERSION = 1
 const STORE_NAME = 'resume'
 const CURRENT_RESUME_KEY = 'current'
 
-function openDatabase() {
+function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
       reject(
@@ -45,11 +46,14 @@ function openDatabase() {
 // escrita foi confirmada antes de a interface dizer "currículo anexado".
 // A conexão é fechada sempre, para não travar uma futura troca de versão do
 // banco.
-async function runTransaction(mode, operation) {
+async function runTransaction<T>(
+  mode: IDBTransactionMode,
+  operation: (store: IDBObjectStore) => IDBRequest<T>,
+): Promise<T> {
   const database = await openDatabase()
 
   try {
-    return await new Promise((resolve, reject) => {
+    return await new Promise<T>((resolve, reject) => {
       const transaction = database.transaction(STORE_NAME, mode)
       const store = transaction.objectStore(STORE_NAME)
       const request = operation(store)
@@ -76,7 +80,10 @@ async function runTransaction(mode, operation) {
 // Guarda um único currículo (o atual) sob a chave fixa CURRENT_RESUME_KEY:
 // anexar outro substitui o anterior, que é o comportamento que a interface
 // promete.
-export async function saveResumeFile(file, meta) {
+export async function saveResumeFile(
+  file: Blob,
+  meta: ResumeMeta,
+): Promise<void> {
   if (!isValidResumeMeta(meta)) {
     throw new Error('Os dados do currículo são inválidos.')
   }
@@ -89,19 +96,26 @@ export async function saveResumeFile(file, meta) {
 // Devolve { meta, blob } ou null quando não há currículo anexado (ou o
 // registro guardado não é reconhecido — nesse caso ele é ignorado, sem
 // bloquear o app).
-export async function loadResumeFile() {
-  const record = await runTransaction('readonly', (store) =>
+export interface StoredResumeFile {
+  meta: ResumeMeta
+  blob: Blob
+}
+
+export async function loadResumeFile(): Promise<StoredResumeFile | null> {
+  // Registro vindo do IndexedDB: entrada externa, conferida abaixo
+  // antes de ser tratada como currículo guardado.
+  const record = (await runTransaction('readonly', (store) =>
     store.get(CURRENT_RESUME_KEY),
-  )
+  )) as Partial<StoredResumeFile> | undefined
 
   if (!record || !isValidResumeMeta(record.meta) || !record.blob) {
     return null
   }
 
-  return { meta: record.meta, blob: record.blob }
+  return { meta: record.meta as ResumeMeta, blob: record.blob }
 }
 
-export async function deleteResumeFile() {
+export async function deleteResumeFile(): Promise<void> {
   await runTransaction('readwrite', (store) =>
     store.delete(CURRENT_RESUME_KEY),
   )

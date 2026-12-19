@@ -4,15 +4,17 @@
 // este módulo. O build "legacy" é usado por compatibilidade com
 // navegadores mais antigos (o build moderno exige recursos JS recentes).
 
-import { createChunkLoadError } from './chunkReload.js'
+import { createChunkLoadError } from './chunkReload.ts'
 
-let pdfjsPromise = null
+type PdfjsModule = typeof import('pdfjs-dist/legacy/build/pdf.mjs')
 
-async function loadPdfjs() {
+let pdfjsPromise: Promise<PdfjsModule> | null = null
+
+async function loadPdfjs(): Promise<PdfjsModule> {
   if (!pdfjsPromise) {
     pdfjsPromise = (async () => {
-      let pdfjs
-      let worker
+      let pdfjs: PdfjsModule
+      let worker: { default: string }
       try {
         ;[pdfjs, worker] = await Promise.all([
           import('pdfjs-dist/legacy/build/pdf.mjs'),
@@ -37,17 +39,17 @@ async function loadPdfjs() {
 // Recebe um ArrayBuffer com o conteúdo do PDF e devolve o texto de
 // todas as páginas. PDFs escaneados (só imagem) devolvem texto vazio;
 // quem chama decide a mensagem para a pessoa.
-export async function extractPdfText(data) {
+export async function extractPdfText(data: ArrayBuffer): Promise<string> {
   const pdfjs = await loadPdfjs()
 
   // Cópia dos bytes: o pdf.js assume o buffer e o invalida no caminho.
   const loadingTask = pdfjs.getDocument({ data: data.slice(0) })
 
-  let document
+  let document: Awaited<typeof loadingTask.promise>
   try {
     document = await loadingTask.promise
   } catch (error) {
-    if (error?.name === 'PasswordException') {
+    if ((error as { name?: unknown })?.name === 'PasswordException') {
       throw new Error(
         'Este PDF está protegido por senha. Remova a senha ou cole o texto do currículo abaixo.',
         { cause: error },
@@ -60,7 +62,7 @@ export async function extractPdfText(data) {
   }
 
   try {
-    const pages = []
+    const pages: string[] = []
     for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
       const page = await document.getPage(pageNumber)
       const content = await page.getTextContent()

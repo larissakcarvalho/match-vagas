@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { matchJob } from './match.ts'
 import { filterByMinScore } from './ranking.ts'
-import { classifyJobMatch, partitionRelatedJobs } from './relatedJobs.js'
+import { classifyJobMatch, partitionRelatedJobs } from './relatedJobs.ts'
 
 const profile = {
   skills: ['react', 'nodejs', 'mysql'],

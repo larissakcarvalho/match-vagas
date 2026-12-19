@@ -7,7 +7,7 @@ import type { MatchLevel, MatchResult, Profile } from './types.ts'
 // pedidas que a pessoa já tem — porque quem usa precisa entender o porquê
 // da nota (a interface lista o que ela tem e o que falta), e não confiar
 // numa caixa-preta. As faixas (70% alta, 40% média) são as mesmas usadas
-// por ranking.ts e relatedJobs.js; mudar aqui pede revisar os três.
+// por ranking.ts e relatedJobs.ts; mudar aqui pede revisar os três.
 
 // Bônus pequeno quando o cargo combina com um cargo desejado: desempata a
 // favor do que a pessoa quer, sem mascarar falta de habilidade (10 pontos

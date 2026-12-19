@@ -5,7 +5,7 @@ import {
   filterJobs,
   groupDuplicateJobs,
   monthlySalary,
-} from './jobFilters.js'
+} from './jobFilters.ts'
 
 function job(extra = {}) {
   return {

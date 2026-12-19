@@ -1,8 +1,15 @@
 import { extractSkills } from './skills.ts'
+import type {
+  ResumeFileLike,
+  ResumeFormatId,
+  ResumeMeta,
+  ResumeReference,
+  SkillId,
+} from './types.ts'
 
 // Modelo e regras do currículo anexado ao perfil. Este módulo é lógica
 // pura (sem navegador): o arquivo em si fica no IndexedDB
-// (resumeStorage.js) e a leitura do texto fica em resumeText.js.
+// (resumeStorage.ts) e a leitura do texto fica em resumeText.ts.
 
 export const MAX_RESUME_SIZE_BYTES = 10 * 1024 * 1024 // 10 MB
 
@@ -11,7 +18,13 @@ const MAX_RESUME_NAME_LENGTH = 150
 // Formatos aceitos e os tipos MIME que os navegadores costumam informar
 // para cada um. Alguns navegadores/sistemas não informam tipo nenhum (ou
 // informam application/octet-stream); nesses casos a extensão decide.
-export const RESUME_FORMATS = {
+export interface ResumeFormat {
+  label: string
+  mimeType: string
+  acceptedTypes: string[]
+}
+
+export const RESUME_FORMATS: Record<ResumeFormatId, ResumeFormat> = {
   pdf: {
     label: 'PDF',
     mimeType: 'application/pdf',
@@ -54,7 +67,7 @@ export const RESUME_ACCEPT = [
 
 const GENERIC_FILE_TYPES = new Set(['', 'application/octet-stream'])
 
-export function formatFileSize(bytes) {
+export function formatFileSize(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return ''
 
   if (bytes < 1024) return `${bytes} B`
@@ -74,35 +87,42 @@ export function formatFileSize(bytes) {
   return `${formatted} ${unit}`
 }
 
-function fileExtension(name) {
+function fileExtension(name: unknown): string {
   if (typeof name !== 'string') return ''
   const match = /\.([^.]+)$/.exec(name.trim().toLowerCase())
-  return match ? match[1] : ''
+  return match?.[1] ?? ''
 }
 
 // Identifica o formato aceito a partir da extensão e confere o tipo MIME
 // quando o navegador informa um tipo específico. Devolve a chave do
 // formato ('pdf', 'docx', ...) ou null quando não é aceito/confiável.
-export function getResumeFormat(file) {
-  const extension = fileExtension(file?.name)
+export function getResumeFormat(
+  file: ResumeFileLike | null | undefined,
+): ResumeFormatId | null {
+  const extension = fileExtension(file?.name) as ResumeFormatId
   const format = RESUME_FORMATS[extension]
   if (!format) return null
 
   const type =
     typeof file?.type === 'string'
-      ? file.type.toLowerCase().split(';', 1)[0].trim()
+      ? file.type.toLowerCase().split(';', 1)[0]?.trim() ?? ''
       : ''
   if (GENERIC_FILE_TYPES.has(type)) return extension
   return format.acceptedTypes.includes(type) ? extension : null
 }
 
-function acceptedFormatsMessage() {
+function acceptedFormatsMessage(): string {
   return `Use um destes formatos: ${RESUME_FORMAT_LABELS.join(', ')}.`
 }
 
 // Valida o arquivo escolhido antes de guardar. Lança Error com mensagem
 // pronta para mostrar na interface.
-export function validateResumeFile(file) {
+export function validateResumeFile(
+  file: ResumeFileLike | null | undefined,
+): asserts file is Required<ResumeFileLike> & {
+  name: string
+  size: number
+} {
   if (!file || typeof file.name !== 'string' || !file.name.trim()) {
     throw new Error('Escolha um arquivo de currículo para anexar.')
   }
@@ -114,7 +134,7 @@ export function validateResumeFile(file) {
     )
   }
 
-  const extension = fileExtension(file.name)
+  const extension = fileExtension(file.name) as ResumeFormatId
   if (!RESUME_FORMATS[extension]) {
     throw new Error(
       `Este formato de currículo não é aceito. ${acceptedFormatsMessage()}`,
@@ -126,21 +146,26 @@ export function validateResumeFile(file) {
         `${RESUME_FORMATS[extension].label} e tente de novo.`,
     )
   }
-  if (!Number.isFinite(file.size) || file.size <= 0) {
+  if (!Number.isFinite(file.size) || (file.size as number) <= 0) {
     throw new Error('Este arquivo parece estar vazio. Escolha outro currículo.')
   }
-  if (file.size > MAX_RESUME_SIZE_BYTES) {
+  if ((file.size as number) > MAX_RESUME_SIZE_BYTES) {
     throw new Error(
-      `Este arquivo tem ${formatFileSize(file.size)} e passa do limite de ` +
+      `Este arquivo tem ${formatFileSize(file.size as number)} e passa do limite de ` +
         `${formatFileSize(MAX_RESUME_SIZE_BYTES)}. Exporte uma versão menor ` +
         'do currículo e tente de novo.',
     )
   }
 }
 
-export function createResumeMeta(file, { now = new Date() } = {}) {
+export function createResumeMeta(
+  file: ResumeFileLike,
+  { now = new Date() }: { now?: Date } = {},
+): ResumeMeta {
   validateResumeFile(file)
-  const format = getResumeFormat(file)
+  // validateResumeFile já garantiu formato aceito; o null daqui seria
+  // inalcançável, mas o tipo pede a conferência explícita.
+  const format = getResumeFormat(file) as ResumeFormatId
 
   return {
     name: file.name.trim().slice(0, MAX_RESUME_NAME_LENGTH),
@@ -151,31 +176,33 @@ export function createResumeMeta(file, { now = new Date() } = {}) {
   }
 }
 
-export function isValidResumeMeta(meta) {
+export function isValidResumeMeta(meta: unknown): meta is ResumeMeta {
+  const candidate = meta as Partial<ResumeMeta> | null
   if (
-    meta === null ||
-    typeof meta !== 'object' ||
-    typeof meta.name !== 'string' ||
-    meta.name.trim().length === 0 ||
-    !Number.isFinite(meta.size) ||
-    meta.size <= 0 ||
-    meta.size > MAX_RESUME_SIZE_BYTES ||
-    typeof meta.attachedAt !== 'string' ||
-    Number.isNaN(new Date(meta.attachedAt).getTime())
+    candidate === null ||
+    typeof candidate !== 'object' ||
+    typeof candidate.name !== 'string' ||
+    candidate.name.trim().length === 0 ||
+    typeof candidate.size !== 'number' ||
+    !Number.isFinite(candidate.size) ||
+    candidate.size <= 0 ||
+    candidate.size > MAX_RESUME_SIZE_BYTES ||
+    typeof candidate.attachedAt !== 'string' ||
+    Number.isNaN(new Date(candidate.attachedAt).getTime())
   ) {
     return false
   }
 
-  const extension = fileExtension(meta.name)
+  const extension = fileExtension(candidate.name) as ResumeFormatId
   if (!RESUME_FORMATS[extension]) return false
 
   // Registros antigos (só PDF) não têm o campo format; eles continuam
   // válidos. Nos novos, formato e tipo precisam combinar com o nome.
-  if (meta.format !== undefined && meta.format !== extension) return false
-  if (meta.type !== undefined) {
+  if (candidate.format !== undefined && candidate.format !== extension) return false
+  if (candidate.type !== undefined) {
     const type =
-      typeof meta.type === 'string'
-        ? meta.type.toLowerCase().split(';', 1)[0].trim()
+      typeof candidate.type === 'string'
+        ? candidate.type.toLowerCase().split(';', 1)[0]?.trim() ?? ''
         : ''
     if (
       !GENERIC_FILE_TYPES.has(type) &&
@@ -190,26 +217,33 @@ export function isValidResumeMeta(meta) {
 
 // Referência guardada em cada candidatura: qual currículo foi usado.
 // Só nome e data do anexo — o arquivo continua apenas no perfil.
-export function createResumeReference(meta) {
+export function createResumeReference(
+  meta: unknown,
+): ResumeReference | null {
   if (!isValidResumeMeta(meta)) return null
   return { name: meta.name, attachedAt: meta.attachedAt }
 }
 
 // O campo é opcional nas candidaturas: registros antigos (sem o campo)
 // continuam válidos; quando presente, precisa ter nome e data.
-export function isValidResumeReference(reference) {
+export function isValidResumeReference(
+  reference: unknown,
+): reference is ResumeReference | null | undefined {
   if (reference === undefined || reference === null) return true
 
+  const candidate = reference as Partial<ResumeReference>
   return (
-    typeof reference === 'object' &&
-    typeof reference.name === 'string' &&
-    reference.name.trim().length > 0 &&
-    typeof reference.attachedAt === 'string' &&
-    !Number.isNaN(new Date(reference.attachedAt).getTime())
+    typeof candidate === 'object' &&
+    typeof candidate.name === 'string' &&
+    candidate.name.trim().length > 0 &&
+    typeof candidate.attachedAt === 'string' &&
+    !Number.isNaN(new Date(candidate.attachedAt).getTime())
   )
 }
 
-export function normalizeResumeReference(reference) {
+export function normalizeResumeReference(
+  reference: unknown,
+): ResumeReference | undefined {
   if (!isValidResumeReference(reference) || !reference) return undefined
 
   return {
@@ -220,7 +254,10 @@ export function normalizeResumeReference(reference) {
 
 // Habilidades encontradas no texto do currículo que ainda não estão no
 // perfil, para a pessoa confirmar quais entram. Devolve ids canônicos.
-export function suggestSkillsFromText(text, currentSkills = []) {
+export function suggestSkillsFromText(
+  text: string,
+  currentSkills: SkillId[] = [],
+): SkillId[] {
   const current = new Set(currentSkills)
   return extractSkills(text).filter((skillId) => !current.has(skillId))
 }

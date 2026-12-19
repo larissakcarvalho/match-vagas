@@ -1,4 +1,5 @@
 import { SKILLS } from './skills.ts'
+import type { MatchResult, Profile, SkillId } from './types.ts'
 
 // Vagas que "também podem interessar": compatibilidade parcial ou relação
 // indireta com o perfil, apresentadas como sugestões separadas das vagas
@@ -23,20 +24,32 @@ const categoryBySkillId = new Map(
   SKILLS.map((skill) => [skill.id, skill.category]),
 )
 
-function adjacentMissingSkills(profile, match) {
+interface AdjacentSkill {
+  id: SkillId
+  label: string
+  category: string | undefined
+}
+
+function adjacentMissingSkills(
+  profile: Partial<Profile> | null | undefined,
+  match: MatchResult | null | undefined,
+): AdjacentSkill[] {
   const profileCategories = new Set(
     (profile?.skills ?? [])
       .map((skillId) => categoryBySkillId.get(skillId))
-      .filter(Boolean),
+      .filter((category): category is string => Boolean(category)),
   )
   if (profileCategories.size === 0) return []
 
   return (match?.missingIds ?? [])
-    .filter((skillId) => profileCategories.has(categoryBySkillId.get(skillId)))
+    .filter((skillId) => {
+      const category = categoryBySkillId.get(skillId)
+      return category !== undefined && profileCategories.has(category)
+    })
     .map((skillId) => ({
       id: skillId,
       label:
-        match.missing[match.missingIds.indexOf(skillId)] ?? skillId,
+        match?.missing[match.missingIds.indexOf(skillId)] ?? skillId,
       category: categoryBySkillId.get(skillId),
     }))
 }
@@ -44,7 +57,17 @@ function adjacentMissingSkills(profile, match) {
 // Classifica uma vaga já comparada com o perfil (resultado de matchJob) em
 // 'main' (principal), 'suggestion' (também pode interessar) ou 'unrelated'
 // (sem relação com o perfil), com os motivos da sugestão em pt-BR.
-export function classifyJobMatch(profile, match) {
+export type JobMatchGroup = 'main' | 'suggestion' | 'unrelated'
+
+export interface ClassifiedJobMatch {
+  group: JobMatchGroup
+  reasons: string[]
+}
+
+export function classifyJobMatch(
+  profile: Partial<Profile> | null | undefined,
+  match: MatchResult | null | undefined,
+): ClassifiedJobMatch {
   const hasProfile =
     (profile?.skills?.length ?? 0) > 0 ||
     (profile?.desiredRoles?.length ?? 0) > 0
@@ -54,7 +77,7 @@ export function classifyJobMatch(profile, match) {
     return { group: 'main', reasons: [] }
   }
 
-  const reasons = []
+  const reasons: string[] = []
   if (match.have.length > 0) {
     reasons.push(
       `Você tem ${match.have.length} de ${match.required.length} ` +
@@ -90,9 +113,24 @@ export function classifyJobMatch(profile, match) {
 // vão para o fim das sugestões). As sugestões saem da lista principal para
 // o filtro de nota mínima não contá-las como escondidas: elas têm área
 // própria, rotulada, com opção de mostrar/esconder na interface.
-export function partitionRelatedJobs(items, getMatch, profile) {
-  const primary = []
-  const suggestions = []
+export interface RelatedJobSuggestion<T> {
+  item: T
+  match: MatchResult | null | undefined
+  reasons: string[]
+}
+
+export interface PartitionRelatedJobsResult<T> {
+  primary: T[]
+  suggestions: RelatedJobSuggestion<T>[]
+}
+
+export function partitionRelatedJobs<T>(
+  items: T[],
+  getMatch: (item: T) => MatchResult | null | undefined,
+  profile: Partial<Profile> | null | undefined,
+): PartitionRelatedJobsResult<T> {
+  const primary: T[] = []
+  const suggestions: (RelatedJobSuggestion<T> & { index: number })[] = []
 
   items.forEach((item, index) => {
     const match = getMatch(item)

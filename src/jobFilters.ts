@@ -9,15 +9,23 @@
 // informado, na moeda da própria vaga (sem conversão inventada).
 
 import { normalizeText } from './skills.ts'
+import type { Job } from './types.ts'
 
-export const MODALITY_OPTIONS = [
+// Modalidade inferida da vaga; 'unknown' é "a fonte não informou" e
+// nunca esconde a vaga no filtro (ver classifyJobModality).
+export type JobModality = 'remote' | 'hybrid' | 'onsite' | 'unknown'
+
+// Valor do filtro de modalidade: 'all' não filtra.
+export type ModalityFilter = 'all' | Exclude<JobModality, 'unknown'>
+
+export const MODALITY_OPTIONS: { value: ModalityFilter; label: string }[] = [
   { value: 'all', label: 'Qualquer modalidade' },
   { value: 'remote', label: 'Remoto' },
   { value: 'hybrid', label: 'Híbrido' },
   { value: 'onsite', label: 'Presencial' },
 ]
 
-export const MODALITY_LABELS = {
+export const MODALITY_LABELS: Record<JobModality, string> = {
   remote: 'Remoto',
   hybrid: 'Híbrido',
   onsite: 'Presencial',
@@ -27,7 +35,9 @@ export const MODALITY_LABELS = {
 // Classificação conservadora: só afirma remoto/híbrido/presencial com
 // evidência no texto da fonte; na dúvida, 'unknown' (e o filtro mantém a
 // vaga visível). Errar para "não informado" é melhor que esconder vaga.
-export function classifyJobModality(job) {
+export function classifyJobModality(
+  job: Partial<Job> | null | undefined,
+): JobModality {
   const text = normalizeText(
     [job?.location, job?.jobType, ...(job?.tags ?? [])].join(' '),
   )
@@ -50,16 +60,22 @@ export function classifyJobModality(job) {
 // Salário em texto livre ("R$ 5.000 - 7.000/mês", "$120k/year") vira número
 // mensal comparável. Formatos não reconhecidos devolvem null — nunca um
 // valor chutado que o filtro usaria para esconder a vaga.
-function parseSalaryText(text) {
+interface ParsedSalary {
+  min: number
+  max: number
+  period: 'month' | 'year'
+}
+
+function parseSalaryText(text: unknown): ParsedSalary | null {
   if (typeof text !== 'string' || !text.trim()) return null
   const numbers = [...text.matchAll(/(\d[\d.,]*)\s*(k)?/gi)]
     .map((match) => {
-      const raw = match[1].replace(/[.,](?=\d{3}\b)/g, '').replace(',', '.')
+      const raw = (match[1] ?? '').replace(/[.,](?=\d{3}\b)/g, '').replace(',', '.')
       const value = Number.parseFloat(raw)
       if (!Number.isFinite(value) || value <= 0) return null
       return match[2] ? value * 1000 : value
     })
-    .filter((value) => value !== null)
+    .filter((value): value is number => value !== null)
   if (numbers.length === 0) return null
   const period = /(\/ ?(ano|year|yr)|anual|annual|per year)/i.test(text)
     ? 'year'
@@ -68,19 +84,21 @@ function parseSalaryText(text) {
 }
 
 // Maior salário mensal equivalente que a vaga informa, ou null.
-export function monthlySalary(job) {
+export function monthlySalary(
+  job: Partial<Job> | null | undefined,
+): number | null {
   const structured = [job?.salaryMax, job?.salaryMin].find(
     (value) => typeof value === 'number' && Number.isFinite(value) && value > 0,
   )
   if (structured) {
-    return job.salaryPeriod === 'year' ? structured / 12 : structured
+    return job?.salaryPeriod === 'year' ? structured / 12 : structured
   }
   const parsed = parseSalaryText(job?.salaryText)
   if (!parsed) return null
   return parsed.period === 'year' ? parsed.max / 12 : parsed.max
 }
 
-export function formatSalary(job) {
+export function formatSalary(job: Partial<Job> | null | undefined): string {
   const monthly = monthlySalary(job)
   if (monthly === null) return ''
   const currency = job?.salaryCurrency || ''
@@ -93,7 +111,21 @@ export function formatSalary(job) {
 // Filtra por modalidade e salário mensal mínimo. Vagas sem a informação
 // continuam visíveis (contadas em keptWithoutInfo) para o filtro não
 // esconder oportunidade por falta de dado da fonte.
-export function filterJobs(jobs, { modality = 'all', minSalary = 0 } = {}) {
+export interface JobFilterOptions {
+  modality?: ModalityFilter
+  minSalary?: number
+}
+
+export interface FilterJobsResult {
+  visible: Job[]
+  hiddenCount: number
+  keptWithoutInfo: number
+}
+
+export function filterJobs(
+  jobs: Job[] | null | undefined,
+  { modality = 'all', minSalary = 0 }: JobFilterOptions = {},
+): FilterJobsResult {
   const minimum = Number(minSalary) || 0
   let keptWithoutInfo = 0
   let hiddenCount = 0
@@ -121,7 +153,7 @@ export function filterJobs(jobs, { modality = 'all', minSalary = 0 } = {}) {
   return { visible, hiddenCount, keptWithoutInfo }
 }
 
-function normalizeKeyPart(value) {
+function normalizeKeyPart(value: string): string {
   return normalizeText(value)
     .replace(/\b(ltda|inc|llc|ltd|sa|s\/a|eireli|me|epp)\b/g, ' ')
     .replace(/[^a-z0-9]+/g, ' ')
@@ -133,9 +165,16 @@ function normalizeKeyPart(value) {
 // conservador: empresa e título normalizados idênticos. O cartão
 // principal é o de descrição mais completa; os demais viram links
 // "também em" no cartão, sem esconder nenhuma fonte.
-export function groupDuplicateJobs(jobs) {
-  const groups = new Map()
-  const order = []
+export interface GroupDuplicateJobsResult {
+  jobs: Job[]
+  duplicatesRemoved: number
+}
+
+export function groupDuplicateJobs(
+  jobs: Job[] | null | undefined,
+): GroupDuplicateJobsResult {
+  const groups = new Map<string, Job[]>()
+  const order: string[] = []
 
   for (const job of jobs ?? []) {
     const key = `${normalizeKeyPart(job.company)}|${normalizeKeyPart(job.title)}`
@@ -143,20 +182,22 @@ export function groupDuplicateJobs(jobs) {
       groups.set(key, [])
       order.push(key)
     }
-    groups.get(key).push(job)
+    groups.get(key)?.push(job)
   }
 
   const grouped = order.map((key) => {
-    const group = groups.get(key)
-    if (group.length === 1) return group[0]
+    const group = groups.get(key) ?? []
+    if (group.length === 1) return group[0] as Job
     const [primary, ...rest] = [...group].sort(
       (first, second) =>
         (second.searchText?.length ?? 0) - (first.searchText?.length ?? 0),
     )
     const alsoOn = rest
-      .filter((job) => job.sourceUrl !== primary.sourceUrl)
+      .filter((job) => job.sourceUrl !== primary?.sourceUrl)
       .map((job) => ({ sourceName: job.sourceName, sourceUrl: job.sourceUrl }))
-    return alsoOn.length > 0 ? { ...primary, alsoOn } : primary
+    return alsoOn.length > 0
+      ? { ...(primary as Job), alsoOn }
+      : (primary as Job)
   })
 
   return { jobs: grouped, duplicatesRemoved: (jobs?.length ?? 0) - grouped.length }

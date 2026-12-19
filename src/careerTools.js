@@ -5,7 +5,7 @@
 // fato inventado sobre a pessoa: os textos usam só habilidades, cargos
 // desejados e LinkedIn que ela mesma informou no perfil.
 
-import { APPLICATION_STATUSES } from './applications.js'
+import { APPLICATION_STATUSES } from './applications.ts'
 import { getSkillLabel } from './skills.ts'
 
 function listInPortuguese(items) {
