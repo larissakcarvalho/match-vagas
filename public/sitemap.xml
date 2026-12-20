@@ -1,10 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Sitemap do Match Vagas: hoje é uma página única (SPA), então só a
-     raiz entra. Quando houver páginas públicas, elas entram aqui. -->
+<!-- Sitemap do Match Vagas: só as páginas públicas entram. O app
+     (/app) e o perfil compartilhado (/p) ficam de fora de propósito,
+     porque são ferramenta e link pessoal, não conteúdo de busca. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://match-vagas-tau.vercel.app/</loc>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://match-vagas-tau.vercel.app/como-funciona</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://match-vagas-tau.vercel.app/privacidade</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
   </url>
 </urlset>

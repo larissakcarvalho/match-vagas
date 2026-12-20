@@ -32,3 +32,8 @@ next-env.d.ts
 
 # Worker do pdf.js gerado no predev/prebuild
 public/pdf.worker.min.mjs
+
+# Variáveis de ambiente locais: segredo nunca vai para o repositório.
+# Só o modelo sem valores (.env.example) é versionado.
+.env*
+!.env.example
