@@ -1,16 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Match Vagas">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#23232b"/>
-      <stop offset="1" stop-color="#141419"/>
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#eef2ff"/>
     </linearGradient>
     <linearGradient id="violet" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#9d7bff"/>
+      <stop offset="0" stop-color="#7c3aed"/>
       <stop offset="0.55" stop-color="#7c3aed"/>
       <stop offset="1" stop-color="#4c1d95"/>
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="112" fill="url(#bg)" stroke="#dfe3f0" stroke-width="6"/>
   <g fill="none" stroke="url(#violet)" stroke-width="30" stroke-linecap="round">
     <path d="M 375.8 162.4 A 152 152 0 1 1 295.3 109.2"/>
     <path d="M 192.9 346.1 A 110 110 0 1 1 293.6 359.4"/>

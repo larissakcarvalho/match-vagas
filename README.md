@@ -99,7 +99,7 @@ As candidaturas e o perfil (habilidades, cargos desejados e link do LinkedIn) s�
 O Match Vagas foi pensado para ser usado por pessoas com diferentes deficiências. No botão **Acessibilidade** do cabeçalho dá para ajustar, com as preferências salvas no navegador:
 
 - **Tamanho da fonte** (diminuir, restaurar, aumentar), com o layout se reorganizando sem cortar conteúdo.
-- **Alto contraste** sobre o tema escuro.
+- **Alto contraste** sobre a identidade clara (preto sobre branco).
 - **Cores para daltonismo**: selos de compatibilidade em azul/laranja. Os selos nunca dependem só de cor — sempre trazem texto ("Alta compatibilidade: 85%") e um símbolo distinto por faixa.
 - **Reduzir animações**: desliga transições e a rolagem suave; o padrão já respeita o `prefers-reduced-motion` do sistema.
 - **Destacar links e botões** com sublinhado e contorno reforçado.
