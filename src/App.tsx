@@ -147,6 +147,15 @@ import {
   saveAccessibilityPreferences,
   stepFontScale,
 } from './accessibility.ts'
+import {
+  JOB_ALERT_THRESHOLDS,
+  loadJobAlertPreferences,
+  saveJobAlertPreferences,
+  selectNewCompatibleJobs,
+} from './jobAlerts.ts'
+import type { JobAlertPreferences } from './jobAlerts.ts'
+import { explainMatch } from './matchExplanation.ts'
+import { encodePublicProfile } from './publicProfile.ts'
 import './App.css'
 
 // Tipos só da tela: o formulário de candidatura, o painel de ferramentas
@@ -184,7 +193,10 @@ const FILTERS: { id: 'all' | ApplicationStatusId; label: string }[] = [
   { id: 'all', label: 'Todas' },
   { id: 'saved', label: 'Para me candidatar' },
   { id: 'applied', label: 'Enviadas' },
+  { id: 'screening', label: 'Em análise' },
+  { id: 'test', label: 'Testes' },
   { id: 'interview', label: 'Entrevistas' },
+  { id: 'answered', label: 'Respostas' },
   { id: 'offer', label: 'Ofertas' },
   { id: 'closed', label: 'Encerradas' },
 ]
@@ -418,6 +430,36 @@ function MatchBadge({ match }: { match: MatchResult | null | undefined }) {
           <strong>Falta:</strong> {match.missing.join(', ')}
         </p>
       )}
+      {(() => {
+        const explanation = explainMatch(match)
+        if (!explanation) return null
+        return (
+          <details className="match-explanation">
+            <summary>Por que {match.score}%?</summary>
+            <p>{explanation.summary}</p>
+            {explanation.positives.length > 0 && (
+              <ul>
+                {explanation.positives.map((item) => (
+                  <li key={item}>✓ {item}</li>
+                ))}
+              </ul>
+            )}
+            {explanation.gaps.length > 0 && (
+              <>
+                <ul>
+                  {explanation.gaps.map((item) => (
+                    <li key={item}>○ {item}</li>
+                  ))}
+                </ul>
+                <p>
+                  Essas lacunas entram no seu{' '}
+                  <a href="#acompanhamento">plano de estudos</a>.
+                </p>
+              </>
+            )}
+          </details>
+        )
+      })()}
     </div>
   )
 }
@@ -936,6 +978,11 @@ function App() {
   const seenJobsRef = useRef(loadSeenJobsState())
   const [newJobIds, setNewJobIds] = useState<Set<string>>(() => new Set())
   const [newJobsCount, setNewJobsCount] = useState(0)
+  const [jobAlertPrefs, setJobAlertPrefs] = useState<JobAlertPreferences>(
+    () => loadJobAlertPreferences(),
+  )
+  const [publicProfileVisible, setPublicProfileVisible] = useState(false)
+  const [publicProfileName, setPublicProfileName] = useState('')
   const [compareIds, setCompareIds] = useState<string[]>([])
   const [compareMessage, setCompareMessage] = useState('')
   const compareSectionRef = useRef<HTMLDivElement | null>(null)
@@ -1271,6 +1318,9 @@ function App() {
   const highMatchJobCount = hasProfile
     ? countHighMatches(uniqueJobs, jobScore)
     : 0
+  const newCompatibleJobs = hasProfile
+    ? selectNewCompatibleJobs(uniqueJobs, jobMatches, newJobIds, jobAlertPrefs)
+    : []
   const searchTags = suggestSearchTags(profile).filter(
     (tag) => !dismissedSearchTags.includes(tag),
   )
@@ -2659,6 +2709,85 @@ function App() {
               — procure o selo <strong>Nova</strong> nos cartões.
             </p>
           )}
+          {hasProfile && (
+            <section
+              aria-labelledby="new-compatible-title"
+              className="new-compatible-section"
+            >
+              <h3 id="new-compatible-title">
+                🔔 Novas pra você
+                {newCompatibleJobs.length > 0 &&
+                  ` (${newCompatibleJobs.length})`}
+              </h3>
+              <p>
+                Vagas novas desde a sua última visita com compatibilidade
+                igual ou maior que o limiar escolhido. O aviso vive aqui no
+                app — sem conta, não há e-mail nem push.
+              </p>
+              <div className="new-compatible-controls">
+                <label className="match-control-field">
+                  <span>Alerta</span>
+                  <select
+                    onChange={(event) => {
+                      const next = {
+                        ...jobAlertPrefs,
+                        enabled: event.target.value === 'on',
+                      }
+                      setJobAlertPrefs(next)
+                      saveJobAlertPreferences(next)
+                    }}
+                    value={jobAlertPrefs.enabled ? 'on' : 'off'}
+                  >
+                    <option value="on">Ligado</option>
+                    <option value="off">Desligado</option>
+                  </select>
+                </label>
+                <label className="match-control-field">
+                  <span>Compatibilidade mínima do alerta</span>
+                  <select
+                    onChange={(event) => {
+                      const next = {
+                        ...jobAlertPrefs,
+                        threshold: Number(event.target.value),
+                      }
+                      setJobAlertPrefs(next)
+                      saveJobAlertPreferences(next)
+                    }}
+                    value={jobAlertPrefs.threshold}
+                  >
+                    {JOB_ALERT_THRESHOLDS.map((value) => (
+                      <option key={value} value={value}>
+                        {value}% ou mais
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              {jobAlertPrefs.enabled && newCompatibleJobs.length === 0 && (
+                <p aria-live="polite">
+                  Nenhuma vaga nova acima de {jobAlertPrefs.threshold}% nesta
+                  busca.
+                </p>
+              )}
+              {newCompatibleJobs.length > 0 && (
+                <ul>
+                  {newCompatibleJobs.slice(0, 10).map((job) => (
+                    <li key={job.id}>
+                      <a
+                        href={job.sourceUrl}
+                        rel="noopener noreferrer"
+                        target="_blank"
+                      >
+                        {job.title}
+                      </a>{' '}
+                      · {job.company} · {jobMatches.get(job.id)?.score}%
+                      compatível
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
           {compareMessage && (
             <p aria-live="polite" className="compare-message" role="status">
               {compareMessage}
@@ -3236,6 +3365,57 @@ function App() {
             </a>
           </p>
         )}
+
+        <div className="public-profile-card">
+          <h3>Perfil público compartilhável</h3>
+          <p>
+            Gere um link com seu nome, cargo desejado, habilidades e
+            LinkedIn para compartilhar. Nada é enviado a servidor: os dados
+            viajam no próprio link, sem e-mail, telefone ou candidaturas.
+            Desligar esconde o link aqui; links já compartilhados continuam
+            abrindo, então compartilhe só com quem quiser.
+          </p>
+          <label className="form-field">
+            <span>Nome de exibição</span>
+            <input
+              autoComplete="name"
+              maxLength={80}
+              onChange={(event) => setPublicProfileName(event.target.value)}
+              placeholder="Ex.: Larissa Carvalho"
+              value={publicProfileName}
+            />
+          </label>
+          <label className="match-control-field">
+            <span>Visibilidade</span>
+            <select
+              onChange={(event) =>
+                setPublicProfileVisible(event.target.value === 'on')
+              }
+              value={publicProfileVisible ? 'on' : 'off'}
+            >
+              <option value="off">Oculto</option>
+              <option value="on">Link visível</option>
+            </select>
+          </label>
+          {publicProfileVisible && (
+            <p className="public-profile-link">
+              <a
+                href={`/p#${encodePublicProfile({
+                  name: publicProfileName,
+                  headline: profile.desiredRoles[0] ?? '',
+                  skills: profile.skills.map(getProfileSkillLabel),
+                  links: profile.linkedinUrl
+                    ? [{ label: 'LinkedIn', url: profile.linkedinUrl }]
+                    : [],
+                })}`}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                Abrir meu perfil público
+              </a>
+            </p>
+          )}
+        </div>
 
         {profileError && (
           <p className="form-error" role="alert">

@@ -280,3 +280,23 @@ test('keeps old applications without description valid and searchable', () => {
   )
   assert.throws(() => loadApplications(storage), /formato dos dados salvos/)
 })
+
+
+test('tracker aceita etapas em análise, teste e resposta', async () => {
+  const { APPLICATION_STATUSES, getDashboardStats, isValidApplication } =
+    await import('./applications.ts')
+  const ids = APPLICATION_STATUSES.map((status) => status.id)
+  assert.deepEqual(ids, [
+    'saved', 'applied', 'screening', 'test', 'interview', 'answered', 'offer', 'closed',
+  ])
+  const base = applications[0]
+  for (const status of ['screening', 'test', 'answered']) {
+    assert.equal(isValidApplication({ ...base, status }), true)
+  }
+  const stats = getDashboardStats([
+    { ...base, status: 'screening' },
+    { ...base, id: 'x', status: 'test' },
+    { ...base, id: 'y', status: 'answered' },
+  ])
+  assert.equal(stats.active, 2)
+})

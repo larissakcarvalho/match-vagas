@@ -133,7 +133,10 @@ export interface SearchJobsResult {
 export type ApplicationStatusId =
   | 'saved'
   | 'applied'
+  | 'screening'
+  | 'test'
   | 'interview'
+  | 'answered'
   | 'offer'
   | 'closed'
 
