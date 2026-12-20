@@ -1,4 +1,4 @@
-// Busca de vagas nas 11 fontes do Match Vagas e normalização dos resultados.
+// Busca de vagas nas fontes do Match Vagas e normalização dos resultados.
 //
 // Cada fonte tem um formato próprio (JSON com nomes diferentes, RSS/XML,
 // comentários do Hacker News...). Este módulo esconde essa bagunça atrás de
@@ -7,7 +7,10 @@
 // (filtros, compatibilidade, cartões) nunca precisa saber de onde a vaga
 // veio. Fontes com CORS liberado são chamadas direto do navegador; as sem
 // CORS ou com chave secreta passam pelas funções serverless em api/
-// (Adzuna, Himalayas, Working Nomads e Jobspresso).
+// (Adzuna, Himalayas, Working Nomads e Jobspresso). As páginas oficiais
+// de carreiras das empresas brasileiras também passam pelo servidor
+// (api/companies.ts), que consulta cada ATS público e devolve as vagas
+// agrupadas por empresa — sem agregadores no meio.
 //
 // Princípio importante: falha de uma fonte não derruba a busca. searchJobs
 // devolve as vagas das fontes que responderam e o status de cada fonte,
@@ -28,6 +31,9 @@ const providerCache = new Map<string, { jobs: Job[]; loadedAt: number }>()
 // Domínio oficial de cada fonte, usado por safeHttpsUrl para só aceitar
 // link de vaga que realmente pertence à fonte que o anunciou.
 const SOURCE_HOSTS: Record<JobSourceId, string> = {
+  // 'empresas' não tem um domínio só: os hosts oficiais dos ATS estão em
+  // COMPANY_HOSTS, conferidos à parte em safeHttpsUrl.
+  empresas: '',
   arbeitnow: 'arbeitnow.com',
   remoteok: 'remoteok.com',
   jobicy: 'jobicy.com',
@@ -47,13 +53,30 @@ const SOURCE_HOSTS: Record<JobSourceId, string> = {
 // para outro site no cartão da vaga. A Adzuna ainda devolve alguns links
 // em http://; nesses casos promovemos para https:// em vez de descartar a
 // vaga. Devolver '' faz normalizeJob descartar o item inteiro.
+// Domínios oficiais onde a vaga de uma empresa pode estar publicada: o
+// ATS que hospeda a página de carreiras dela. Link fora daqui é
+// descartado, igual ao critério das outras fontes.
+const COMPANY_HOSTS = [
+  'greenhouse.io',
+  'ashbyhq.com',
+  'lever.co',
+  'inhire.app',
+  'gupy.io',
+  'mindsight.com.br',
+]
+
 function safeHttpsUrl(value: unknown, sourceId: JobSourceId): string {
   try {
     const url = new URL(value as string)
     const allowedHost = SOURCE_HOSTS[sourceId]
     const isAllowedHost =
-      allowedHost &&
-      (url.hostname === allowedHost || url.hostname.endsWith(`.${allowedHost}`))
+      sourceId === 'empresas'
+        ? COMPANY_HOSTS.some(
+            (host) => url.hostname === host || url.hostname.endsWith(`.${host}`),
+          )
+        : allowedHost &&
+          (url.hostname === allowedHost ||
+            url.hostname.endsWith(`.${allowedHost}`))
 
     if (sourceId === 'adzuna' && url.protocol === 'http:' && isAllowedHost) {
       url.protocol = 'https:'
@@ -184,7 +207,7 @@ function normalizeJob({
 }
 
 // ---------------------------------------------------------------------------
-// Adaptadores por fonte: um `parse*` para cada uma das 11 fontes.
+// Adaptadores por fonte: um `parse*` para cada fonte.
 //
 // Contrato comum: se a resposta não tem o formato esperado, o adaptador
 // lança Error — searchJobs marca aquela fonte como erro e segue com as
@@ -637,6 +660,45 @@ export function parseJobspressoFeed(
     .filter((job: Job | null): job is Job => job !== null)
 }
 
+// Páginas oficiais de carreiras das empresas brasileiras: o servidor
+// (api/companies.ts) já simplificou cada ATS para um formato comum e
+// agrupou por empresa; aqui cada vaga vira Job com o nome da empresa
+// como fonte exibida, para o cartão mostrar de onde ela veio. Empresa
+// que falhou no servidor simplesmente não traz vagas — as outras seguem.
+export function parseCompanyJobs(payload: RawPayload): Job[] {
+  if (!Array.isArray(payload?.companies)) {
+    throw new Error(
+      'A resposta das páginas oficiais das empresas está em formato inesperado.',
+    )
+  }
+
+  const jobs: Job[] = []
+  for (const company of payload.companies) {
+    if (!company || typeof company !== 'object' || !Array.isArray(company.jobs)) {
+      continue
+    }
+    for (const job of company.jobs) {
+      if (!job || typeof job !== 'object') continue
+      const normalized = normalizeJob({
+        id: `empresas:${company.id}:${job.id || job.url}`,
+        title: job.title,
+        company: company.name,
+        location: job.location,
+        remote: job.remote,
+        tags: job.tags,
+        jobType: job.jobType,
+        postedAt: job.postedAt,
+        description: job.description,
+        sourceId: 'empresas',
+        sourceName: company.name,
+        sourceUrl: job.url,
+      })
+      if (normalized) jobs.push(normalized)
+    }
+  }
+  return jobs
+}
+
 // Registro das fontes consultadas em cada busca. Três jeitos de carregar:
 // `api` (URL fixa do feed), `buildUrl(query, location)` (a fonte já filtra
 // pela consulta no servidor) e `fetchJobs` (fluxo próprio, caso do Hacker
@@ -657,6 +719,16 @@ interface JobSource {
 }
 
 const SOURCES: JobSource[] = [
+  {
+    // Primeira da lista de propósito: na deduplicação por link e no
+    // agrupamento de duplicadas, a vaga da página oficial da empresa
+    // tem prioridade sobre a mesma vaga republicada em outro feed.
+    id: 'empresas',
+    name: 'Empresas brasileiras (páginas oficiais)',
+    website: 'https://match-vagas-tau.vercel.app/',
+    api: '/api/companies',
+    parse: parseCompanyJobs,
+  },
   {
     id: 'arbeitnow',
     name: 'Arbeitnow',
@@ -831,7 +903,7 @@ export function filterJobs(
 }
 
 // Carrega uma fonte com cache em memória de 30 minutos: repetir a busca (ou
-// abrir o app de novo na mesma sessão) não refaz 11 requisições nem gasta a
+// abrir o app de novo na mesma sessão) não refaz as requisições nem gasta a
 // cota das fontes. Só sucesso entra no cache — fonte que falhou é tentada de
 // novo na próxima busca. O timeout de 15s impede uma fonte travada de
 // segurar o resultado das outras. Quando o erro vem das nossas funções
