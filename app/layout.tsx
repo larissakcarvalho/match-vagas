@@ -10,11 +10,11 @@ import './site.css'
 
 const SITE_URL = 'https://match-vagas-tau.vercel.app'
 const DESCRIPTION =
-  'Busque vagas em 11 fontes públicas, veja a compatibilidade com seu perfil sem nota inventada e acompanhe suas candidaturas. Seus dados ficam só no seu navegador.'
+  'Busque vagas em 12 fontes públicas, veja a compatibilidade com seu perfil sem nota inventada e acompanhe suas candidaturas. Seus dados ficam só no seu navegador.'
 const OG_DESCRIPTION =
-  'Busque vagas em 11 fontes públicas, veja a compatibilidade com seu perfil sem nota inventada e acompanhe suas candidaturas. Um projeto de Larissa Carvalho.'
+  'Busque vagas em 12 fontes públicas, veja a compatibilidade com seu perfil sem nota inventada e acompanhe suas candidaturas. Um projeto de Larissa Carvalho.'
 const OG_IMAGE_ALT =
-  'Match Vagas — vagas que combinam com você. Busque em 11 fontes, veja a compatibilidade com seu perfil e acompanhe suas candidaturas.'
+  'Match Vagas — vagas que combinam com você. Busque em 12 fontes, veja a compatibilidade com seu perfil e acompanhe suas candidaturas.'
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

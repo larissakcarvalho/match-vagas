@@ -66,8 +66,11 @@ export interface MatchResult {
   roleBonus: boolean
 }
 
-// As 11 fontes de vagas consultadas em cada busca (jobSearch.ts).
+// As fontes de vagas consultadas em cada busca (jobSearch.ts): os feeds
+// públicos e 'empresas', as páginas oficiais de carreiras de empresas
+// brasileiras consultadas via api/companies.ts.
 export type JobSourceId =
+  | 'empresas'
   | 'arbeitnow'
   | 'remoteok'
   | 'jobicy'

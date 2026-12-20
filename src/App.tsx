@@ -1896,7 +1896,7 @@ function App() {
     }
   }
 
-  // Executa a busca nas 11 fontes. O requestId descarta resposta de busca
+  // Executa a busca nas 12 fontes. O requestId descarta resposta de busca
   // anterior que volte depois de uma mais nova (corrida clássica de rede).
   // Ao voltar, marca vagas nunca vistas com o selo "Nova" e guarda o
   // histórico de vistas para a próxima visita.
@@ -2469,13 +2469,13 @@ function App() {
               o diferencial aparece em segundos e a lista completa das
               fontes continua acessível, recolhida, sem esconder nada. */}
           <ul aria-label="Como o Match Vagas funciona" className="hero-proof-list">
-            <li>11 fontes de vagas</li>
+            <li>12 fontes de vagas</li>
             <li>Score sem nota inventada</li>
             <li>Dados só no seu navegador</li>
             <li>Sem IA externa</li>
           </ul>
           <details className="hero-source-note hero-sources-details">
-            <summary>Ver as 11 fontes</summary>
+            <summary>Ver as 12 fontes</summary>
             <ul className="hero-sources-list">
               {[
                 'Arbeitnow',

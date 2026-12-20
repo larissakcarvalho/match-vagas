@@ -188,10 +188,16 @@ export function groupDuplicateJobs(
   const grouped = order.map((key) => {
     const group = groups.get(key) ?? []
     if (group.length === 1) return group[0] as Job
-    const [primary, ...rest] = [...group].sort(
-      (first, second) =>
-        (second.searchText?.length ?? 0) - (first.searchText?.length ?? 0),
-    )
+    // A página oficial da empresa (fonte 'empresas') é o cartão
+    // principal quando existe: é para lá que a candidatura vai. Sem
+    // ela, vale a descrição mais completa, como antes.
+    const [primary, ...rest] = [...group].sort((first, second) => {
+      const official =
+        Number(second.sourceId === 'empresas') -
+        Number(first.sourceId === 'empresas')
+      if (official) return official
+      return (second.searchText?.length ?? 0) - (first.searchText?.length ?? 0)
+    })
     const alsoOn = rest
       .filter((job) => job.sourceUrl !== primary?.sourceUrl)
       .map((job) => ({ sourceName: job.sourceName, sourceUrl: job.sourceUrl }))
