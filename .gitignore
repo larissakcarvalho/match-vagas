@@ -29,3 +29,6 @@ out/
 next-env.d.ts
 
 *.tsbuildinfo
+
+# Worker do pdf.js gerado no predev/prebuild
+public/pdf.worker.min.mjs

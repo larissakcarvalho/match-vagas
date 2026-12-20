@@ -85,6 +85,8 @@ test('technical browser messages become the pt-BR fallback', () => {
     new TypeError('Failed to fetch'),
     new Error('NetworkError when attempting to fetch resource.'),
     new Error('Cannot read properties of undefined'),
+    // Erro exato reportado ao anexar o PDF do currículo em 20/12/2026.
+    new Error('Invalid `workerSrc` type.'),
     new Error('algo em https://exemplo.com/arquivo.js quebrou'),
     'erro sem objeto',
     null,
