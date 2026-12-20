@@ -680,6 +680,15 @@ function JobResultCard({
           <span className="job-tag job-salary">{formatSalary(job)}</span>
         )}
       </div>
+      {job.kind === 'freelance' && (
+        <p className="job-freelance-meta">
+          {job.budgetText || 'Orçamento a combinar'}
+          {job.deadlineText ? ` · ${job.deadlineText}` : ''}
+          {typeof job.proposalsCount === 'number'
+            ? ` · ${job.proposalsCount} propostas`
+            : ''}
+        </p>
+      )}
       {job.alsoOn && job.alsoOn.length > 0 && (
         <p className="job-also-on">
           Também em:{' '}
@@ -999,6 +1008,9 @@ function App() {
   const [applicationMinScore, setApplicationMinScore] = useState(0)
   const [jobSort, setJobSort] = useState('relevance')
   const [jobMinScore, setJobMinScore] = useState(0)
+  // Filtro vaga CLT x projeto freelance (99Freelas/Guru): padrão
+  // 'all' para a fonte nova não ficar escondida atrás de um clique.
+  const [jobKind, setJobKind] = useState<'all' | 'vaga' | 'freelance'>('all')
   const [jobModality, setJobModality] = useState<ModalityFilter>('all')
   const [jobMinSalary, setJobMinSalary] = useState('')
   const [dismissedSearchTags, setDismissedSearchTags] = useState<string[]>([])
@@ -1419,10 +1431,21 @@ function App() {
     ? filterByMinScore(primaryJobs, jobScore, jobMinScore)
     : { visible: primaryJobs, hiddenCount: 0 }
   const relatedExpanded = relatedExpandedOverride ?? jobMinScore === 0
+  const kindJobs =
+    jobKind === 'all'
+      ? scoredJobs
+      : scoredJobs.filter((job) =>
+          jobKind === 'freelance'
+            ? job.kind === 'freelance'
+            : job.kind !== 'freelance',
+        )
   const visibleJobs =
     hasProfile && jobSort === 'match'
-      ? sortByMatchScore(scoredJobs, jobScore)
-      : scoredJobs
+      ? sortByMatchScore(kindJobs, jobScore)
+      : kindJobs
+  const freelanceJobCount = scoredJobs.filter(
+    (job) => job.kind === 'freelance',
+  ).length
   const highMatchJobCount = hasProfile
     ? countHighMatches(uniqueJobs, jobScore)
     : 0
@@ -2054,7 +2077,7 @@ function App() {
     }
   }
 
-  // Executa a busca nas 13 fontes. O requestId descarta resposta de busca
+  // Executa a busca nas 14 fontes. O requestId descarta resposta de busca
   // anterior que volte depois de uma mais nova (corrida clássica de rede).
   // Ao voltar, marca vagas nunca vistas com o selo "Nova" e guarda o
   // histórico de vistas para a próxima visita.
@@ -3122,6 +3145,42 @@ function App() {
 
           {!isSearching && jobResults.length > 0 && (
             <div className="job-filters">
+              <div
+                aria-label="Tipo de oportunidade"
+                className="job-kind-filter"
+                role="group"
+              >
+                {(
+                  [
+                    { value: 'all', label: `Tudo (${scoredJobs.length})` },
+                    {
+                      value: 'vaga',
+                      label: `Vagas (${scoredJobs.length - freelanceJobCount})`,
+                    },
+                    {
+                      value: 'freelance',
+                      label: `Freelance (${freelanceJobCount})`,
+                    },
+                  ] as const
+                ).map((option) => (
+                  <button
+                    aria-pressed={jobKind === option.value}
+                    className={
+                      jobKind === option.value
+                        ? 'job-kind-button is-active'
+                        : 'job-kind-button'
+                    }
+                    key={option.value}
+                    onClick={() => {
+                      setJobKind(option.value)
+                      setVisibleJobCount(20)
+                    }}
+                    type="button"
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
               <label className="match-control-field" htmlFor="job-modality">
                 <span>Modalidade</span>
                 <select

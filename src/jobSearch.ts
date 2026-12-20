@@ -38,6 +38,7 @@ const SOURCE_HOSTS: Record<JobSourceId, string> = {
   // COMPANY_HOSTS, conferidos à parte em safeHttpsUrl.
   empresas: '',
   freelance99: '99freelas.com.br',
+  freelanceGuru: 'guru.com',
   arbeitnow: 'arbeitnow.com',
   remoteok: 'remoteok.com',
   jobicy: 'jobicy.com',
@@ -724,32 +725,43 @@ export function parseCompanyJobs(payload: RawPayload): Job[] {
   return jobs
 }
 
-// Projetos freelance do 99Freelas: o servidor (api/freelance.ts) leu a
-// listagem pública e simplificou cada projeto; aqui ele vira Job com
-// kind 'freelance', orçamento/prazo/propostas próprios e o cliente como
-// "empresa" do cartão. Sem data de publicação confiável na listagem,
-// postedAt fica vazio (a interface mostra o tempo restante no lugar de
-// inventar uma data).
-export function parseFreelanceProjects(payload: RawPayload): Job[] {
+// Projetos freelance (99Freelas e Guru): o servidor
+// (api/freelance.ts) leu a listagem pública e simplificou cada
+// projeto; aqui ele vira Job com kind 'freelance',
+// orçamento/prazo/propostas próprios e o cliente como "empresa" do
+// cartão. Sem data de publicação confiável na listagem, postedAt fica
+// vazio (a interface mostra o prazo no lugar de inventar uma data).
+const FREELANCE_SOURCES = {
+  freelance99: { name: '99Freelas', clientFallback: 'Cliente no 99Freelas' },
+  freelanceGuru: { name: 'Guru', clientFallback: 'Cliente no Guru' },
+} as const
+
+export function parseFreelanceProjects(
+  payload: RawPayload,
+  sourceId: keyof typeof FREELANCE_SOURCES = 'freelance99',
+): Job[] {
+  const source = FREELANCE_SOURCES[sourceId]
   if (!Array.isArray(payload?.projects)) {
-    throw new Error('A resposta do 99Freelas está em formato inesperado.')
+    throw new Error(
+      `A resposta do ${source.name} está em formato inesperado.`,
+    )
   }
 
   return payload.projects
     .filter((project: RawPayload) => project && typeof project === 'object')
     .map((project: RawPayload) =>
       normalizeJob({
-        id: `freelance99:${project.id || project.url}`,
+        id: `${sourceId}:${project.id || project.url}`,
         title: project.title,
-        company: project.client || 'Cliente no 99Freelas',
+        company: project.client || source.clientFallback,
         location: 'Remoto',
         remote: true,
         tags: project.tags,
         jobType: 'Freelance',
         postedAt: project.postedAt,
         description: project.description,
-        sourceId: 'freelance99',
-        sourceName: '99Freelas',
+        sourceId,
+        sourceName: source.name,
         sourceUrl: project.url,
         kind: 'freelance',
         budgetText: project.budgetText,
@@ -803,6 +815,17 @@ const SOURCES: JobSource[] = [
     },
     cacheKey: (query: string) => `freelance99:${normalizeText(query)}`,
     parse: parseFreelanceProjects,
+  },
+  {
+    // Guru: páginas públicas de categoria fixas (programação, API e
+    // testes), sem palavra-chave no servidor — o filtro local cuida
+    // do recorte, e o cache de 30 minutos evita reler a cada busca.
+    id: 'freelanceGuru',
+    name: 'Guru (freelance)',
+    website: 'https://www.guru.com/m/find/freelance-jobs/programming-development/',
+    api: '/api/freelance?source=guru',
+    parse: (payload: RawPayload) =>
+      parseFreelanceProjects(payload, 'freelanceGuru'),
   },
   {
     id: 'arbeitnow',
@@ -894,7 +917,7 @@ const SOURCES: JobSource[] = [
   },
 ]
 
-// Nomes das fontes para a interface listar ("Ver as 13 fontes" no hero).
+// Nomes das fontes para a interface listar ("Ver as 14 fontes" no hero).
 // Deriva do registro acima de propósito: lista escrita à mão na tela já
 // dessincronizou uma vez (ficou com 11 nomes quando a fonte das empresas
 // entrou), então a tela lê daqui e nunca fica para trás.
