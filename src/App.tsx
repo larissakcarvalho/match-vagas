@@ -42,7 +42,7 @@ import {
   loadApplications,
   saveApplications,
 } from './applications.ts'
-import { searchJobs } from './jobSearch.ts'
+import { JOB_SOURCE_NAMES, searchJobs } from './jobSearch.ts'
 import {
   getProfileSkillLabel,
   loadProfile,
@@ -2519,27 +2519,18 @@ function App() {
               o diferencial aparece em segundos e a lista completa das
               fontes continua acessível, recolhida, sem esconder nada. */}
           <ul aria-label="Como o Match Vagas funciona" className="hero-proof-list">
-            <li>12 fontes de vagas</li>
+            <li>{JOB_SOURCE_NAMES.length} fontes de vagas</li>
             <li>Score sem nota inventada</li>
             <li>Dados só no seu navegador</li>
             <li>Sem IA externa</li>
           </ul>
           <details className="hero-source-note hero-sources-details">
-            <summary>Ver as 12 fontes</summary>
+            <summary>Ver as {JOB_SOURCE_NAMES.length} fontes</summary>
             <ul className="hero-sources-list">
-              {[
-                'Arbeitnow',
-                'Remote OK',
-                'Jobicy',
-                'RemoteJobs.org',
-                'We Work Remotely',
-                'Adzuna Brasil',
-                'Remotive',
-                'Himalayas',
-                'Working Nomads',
-                'Hacker News (Who is hiring)',
-                'Jobspresso',
-              ].map((source) => (
+              {/* Lista vinda do registro de fontes (jobSearch.ts), não
+                  escrita à mão: foi assim que ela ficou com 11 nomes
+                  quando a fonte das empresas entrou como 12ª. */}
+              {JOB_SOURCE_NAMES.map((source) => (
                 <li key={source}>{source}</li>
               ))}
             </ul>
