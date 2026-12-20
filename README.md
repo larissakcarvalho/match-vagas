@@ -3,26 +3,26 @@
 
 **▶ [Testar online](https://match-vagas-tau.vercel.app)**
 
-O Match Vagas busca oportunidades em 13 fontes e mostra a compatibilidade de cada vaga com o seu currículo — nota, habilidades que você já tem e as que faltam.
+O Match Vagas busca oportunidades em 14 fontes e mostra a compatibilidade de cada vaga com o seu currículo — nota, habilidades que você já tem e as que faltam.
 Você anexa o currículo uma vez e o app gera tags de busca, ranking por compatibilidade, plano de estudos e até carta de apresentação para cada vaga.
 Tudo em um só lugar: busca, perfil, candidaturas e acompanhamento, com os dados guardados apenas no seu navegador.
 
 ![Tela inicial do Match Vagas, com busca de vagas e menu de acessibilidade](docs/screenshot.svg)
 
-*Tela inicial: busca em 13 fontes, com acessibilidade para diferentes deficiências.*
+*Tela inicial: busca em 14 fontes, com acessibilidade para diferentes deficiências.*
 
 ## Decisões técnicas
 
 - **Privacidade primeiro:** perfil, currículo e candidaturas ficam só no navegador (localStorage/IndexedDB); nada é enviado para servidor.
 - **Sem nota inventada:** vagas sem habilidades reconhecíveis aparecem como "sem dados para comparar", em vez de receberem uma pontuação fabricada.
 - **Acessível para todos:** recursos para diferentes deficiências — tamanho de fonte ajustável, alto contraste, paleta segura para daltonismo, navegação por teclado, leitor de tela e linguagem simples.
-- **13 fontes com cache:** busca em 13 fontes públicas de vagas e projetos freelance, com cache por termo para responder rápido e respeitar os limites das APIs. Uma delas são as páginas oficiais de carreiras de 24 empresas brasileiras, consultadas direto nos ATS públicos de cada uma. Agregadores como Freehire e Conecta ficaram de fora por decisão de produto: a vaga vem da página oficial da empresa, com link direto para a candidatura e prioridade sobre a mesma vaga republicada em outro feed.
+- **14 fontes com cache:** busca em 14 fontes públicas de vagas e projetos freelance, com cache por termo para responder rápido e respeitar os limites das APIs. Uma delas são as páginas oficiais de carreiras de 24 empresas brasileiras, consultadas direto nos ATS públicos de cada uma. Agregadores como Freehire e Conecta ficaram de fora por decisão de produto: a vaga vem da página oficial da empresa, com link direto para a candidatura e prioridade sobre a mesma vaga republicada em outro feed.
 - **Identidade grafite e violeta:** gradientes, profundidade, cards com entrada animada e microinterações, mantendo acessibilidade — contraste, foco visível e animações desligáveis por `prefers-reduced-motion` ou pelo painel de acessibilidade.
 
 ## Funcionalidades
 
 - Interface organizada em abas — **Buscar vagas**, **Meu perfil**, **Candidaturas** e **Acompanhamento** (plano de estudos, meta da semana e estatísticas) — mostrando uma área por vez, com o endereço refletindo a aba (`#buscar`, `#perfil`, `#candidaturas`, `#acompanhamento`) para link direto e botão voltar funcionarem. Confirmar o currículo ou a importação do LinkedIn leva direto à aba de busca, já com as vagas carregando.
-- Busca vagas reais nos feeds públicos do [Arbeitnow](https://www.arbeitnow.com/), [Remote OK](https://remoteok.com/), [Jobicy](https://jobicy.com/), [RemoteJobs.org](https://remotejobs.org/), [We Work Remotely](https://weworkremotely.com/), [Adzuna Brasil](https://www.adzuna.com.br/), [Remotive](https://remotive.com/), [Himalayas](https://himalayas.app/) e [Working Nomads](https://www.workingnomads.com/), [Hacker News (Who is hiring)](https://news.ycombinator.com/) e [Jobspresso](https://jobspresso.co/), além das páginas oficiais de carreiras de 24 empresas brasileiras (Conta Azul, Omie, RD Station, Hotmart, VTEX, Wellhub, CI&T, Softplan, Sankhya, Stone, iFood, Nubank, Creditas, QuintoAndar, Loggi, Asaas, Bling, Pagar.me, Dock, Celcoin, Monuv, Clicksign, Qive e Nasajon), consultadas direto nos ATS públicos de cada uma, sem agregadores — além dos projetos freelance públicos do 99Freelas, com filtro próprio para separar de vaga CLT: 13 fontes no total.
+- Busca vagas reais nos feeds públicos do [Arbeitnow](https://www.arbeitnow.com/), [Remote OK](https://remoteok.com/), [Jobicy](https://jobicy.com/), [RemoteJobs.org](https://remotejobs.org/), [We Work Remotely](https://weworkremotely.com/), [Adzuna Brasil](https://www.adzuna.com.br/), [Remotive](https://remotive.com/), [Himalayas](https://himalayas.app/) e [Working Nomads](https://www.workingnomads.com/), [Hacker News (Who is hiring)](https://news.ycombinator.com/) e [Jobspresso](https://jobspresso.co/), além das páginas oficiais de carreiras de 24 empresas brasileiras (Conta Azul, Omie, RD Station, Hotmart, VTEX, Wellhub, CI&T, Softplan, Sankhya, Stone, iFood, Nubank, Creditas, QuintoAndar, Loggi, Asaas, Bling, Pagar.me, Dock, Celcoin, Monuv, Clicksign, Qive e Nasajon), consultadas direto nos ATS públicos de cada uma, sem agregadores — além dos projetos freelance públicos do [99Freelas](https://www.99freelas.com.br/projects) e do [Guru](https://www.guru.com/m/find/freelance-jobs/programming-development/), com filtro próprio para separar de vaga CLT: 14 fontes no total.
 - Exibe cargo, empresa, localidade, modalidade, data e competências, com link para o anúncio na fonte original.
 - Permite adicionar uma vaga encontrada ao painel de candidaturas com os dados preenchidos.
 - Cadastro e edição de vagas com cargo, empresa, status, data, link, descrição do anúncio e anotações. Ao acompanhar uma vaga da busca, a descrição dela vem preenchida automaticamente.
@@ -82,7 +82,7 @@ npm install
 npm run dev
 ```
 
-Para validar o projeto (190 testes automatizados):
+Para validar o projeto (193 testes automatizados):
 
 ```bash
 npm test

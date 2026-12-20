@@ -7,7 +7,7 @@ import type { ReactNode } from 'react'
 export const metadata: Metadata = {
   title: 'Abrir o app',
   description:
-    'Busque vagas em 13 fontes, veja a compatibilidade com seu perfil e acompanhe suas candidaturas. Seus dados ficam só no seu navegador.',
+    'Busque vagas em 14 fontes, veja a compatibilidade com seu perfil e acompanhe suas candidaturas. Seus dados ficam só no seu navegador.',
   alternates: { canonical: '/app' },
   robots: { index: false, follow: true },
   openGraph: {

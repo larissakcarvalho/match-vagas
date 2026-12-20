@@ -4443,3 +4443,35 @@ input:focus, select:focus, textarea:focus {
   display: grid; gap: 4px; margin-bottom: 12px;
 }
 .search-suggestions li span, .course-recommendations li span { opacity: .85; }
+
+/* Filtro Tudo/Vagas/Freelance e metadados do projeto freelance
+   (orçamento declarado, prazo e propostas) no cartão. */
+.job-kind-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.job-kind-button {
+  padding: 8px 14px;
+  border: 1px solid var(--border, #ddd6fe);
+  border-radius: 99px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.job-kind-button.is-active {
+  background: linear-gradient(135deg, #7c3aed, #6d28d9);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 6px 16px rgb(124 58 237 / 0.35);
+}
+.job-freelance-meta {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #6d28d9;
+}

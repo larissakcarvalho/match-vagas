@@ -72,6 +72,7 @@ export interface MatchResult {
 export type JobSourceId =
   | 'empresas'
   | 'freelance99'
+  | 'freelanceGuru'
   | 'arbeitnow'
   | 'remoteok'
   | 'jobicy'
@@ -109,7 +110,7 @@ export interface Job {
   sourceId: JobSourceId
   sourceName: string
   sourceUrl: string
-  // Projeto freelance (99Freelas) ou vaga de emprego. Ausente = vaga,
+  // Projeto freelance (99Freelas, Guru) ou vaga de emprego. Ausente = vaga,
   // para registros e fontes antigas continuarem válidos sem migração.
   kind?: 'vaga' | 'freelance'
   // Só freelance: orçamento declarado no anúncio (ou "a combinar" —
