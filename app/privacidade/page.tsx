@@ -73,9 +73,29 @@ export default function PrivacidadePage() {
           recebe seus dados para isso.
         </p>
 
+        <h2>IA local e o download do modelo</h2>
+        <p>
+          Os recursos de IA do Match Vagas — carta de apresentação, análise
+          de vaga e leitura de currículo — rodam{' '}
+          <strong>no seu próprio aparelho</strong>, com um modelo pequeno
+          que o navegador baixa do{' '}
+          <a href="https://huggingface.co">Hugging Face</a> na primeira vez
+          que você ativa o recurso. Esse download tem cerca de 460 MB, fica
+          guardado em cache no seu navegador para não baixar de novo e é o
+          único momento em que o recurso fala com um servidor externo: o
+          que viaja é o pedido do modelo, nunca o seu perfil, o seu
+          currículo ou os textos gerados. Se você nunca ativar a IA, esse
+          download nunca acontece.
+        </p>
+
         <h2>O que o Match Vagas não faz</h2>
         <ul>
           <li>Não cria conta nem pede senha.</li>
+          <li>
+            Não usa cookies nem ferramenta de analytics: ninguém mede o que
+            você faz aqui dentro, por isso também não há banner de
+            consentimento para aceitar.
+          </li>
           <li>Não vende nem compartilha seus dados pessoais.</li>
           <li>
             Não envia seu currículo para empresas: candidatar-se continua
