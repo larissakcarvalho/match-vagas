@@ -819,6 +819,12 @@ const SOURCES: JobSource[] = [
   },
 ]
 
+// Nomes das fontes para a interface listar ("Ver as 12 fontes" no hero).
+// Deriva do registro acima de propósito: lista escrita à mão na tela já
+// dessincronizou uma vez (ficou com 11 nomes quando a fonte das empresas
+// entrou), então a tela lê daqui e nunca fica para trás.
+export const JOB_SOURCE_NAMES: string[] = SOURCES.map((source) => source.name)
+
 // Cópia local da normalização de skills.ts: este módulo nasceu
 // independente do dicionário de habilidades e continua assim nesta
 // etapa; unificar as duas é limpeza futura, sem mudança de comportamento.

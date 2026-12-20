@@ -81,7 +81,7 @@ npm install
 npm run dev
 ```
 
-Para validar o projeto (173 testes automatizados):
+Para validar o projeto (174 testes automatizados):
 
 ```bash
 npm test

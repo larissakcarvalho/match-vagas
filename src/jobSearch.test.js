@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   filterJobs,
+  JOB_SOURCE_NAMES,
   parseArbeitnowJobs,
   parseAdzunaJobs,
   parseHackerNewsJobs,
@@ -309,6 +310,17 @@ test('rejects an empty search before requesting either feed', async () => {
     /Digite um cargo ou palavra-chave/,
   )
   assert.equal(fetchCalled, false)
+})
+
+// A lista "Ver as 12 fontes" do hero lê JOB_SOURCE_NAMES; este teste
+// garante que ela tem as 12 fontes do registro, incluindo a das empresas
+// brasileiras — que já ficou de fora quando a lista era escrita à mão.
+test('lists all 12 job sources for the interface, companies included', () => {
+  assert.equal(JOB_SOURCE_NAMES.length, 12)
+  assert.ok(
+    JOB_SOURCE_NAMES.includes('Empresas brasileiras (páginas oficiais)'),
+  )
+  assert.equal(new Set(JOB_SOURCE_NAMES).size, JOB_SOURCE_NAMES.length)
 })
 
 test('reports feed failures instead of hiding them', async () => {
