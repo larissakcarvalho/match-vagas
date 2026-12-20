@@ -894,7 +894,7 @@ const SOURCES: JobSource[] = [
   },
 ]
 
-// Nomes das fontes para a interface listar ("Ver as 12 fontes" no hero).
+// Nomes das fontes para a interface listar ("Ver as 13 fontes" no hero).
 // Deriva do registro acima de propósito: lista escrita à mão na tela já
 // dessincronizou uma vez (ficou com 11 nomes quando a fonte das empresas
 // entrou), então a tela lê daqui e nunca fica para trás.

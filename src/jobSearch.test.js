@@ -312,14 +312,16 @@ test('rejects an empty search before requesting either feed', async () => {
   assert.equal(fetchCalled, false)
 })
 
-// A lista "Ver as 12 fontes" do hero lê JOB_SOURCE_NAMES; este teste
-// garante que ela tem as 12 fontes do registro, incluindo a das empresas
-// brasileiras — que já ficou de fora quando a lista era escrita à mão.
-test('lists all 12 job sources for the interface, companies included', () => {
-  assert.equal(JOB_SOURCE_NAMES.length, 12)
+// A lista "Ver as 13 fontes" do hero lê JOB_SOURCE_NAMES; este teste
+// garante que ela tem as 13 fontes do registro, incluindo a das empresas
+// brasileiras e a freelance do 99Freelas — que já ficaram de fora quando
+// a lista era escrita à mão.
+test('lists all 13 job sources for the interface, companies and freelance included', () => {
+  assert.equal(JOB_SOURCE_NAMES.length, 13)
   assert.ok(
     JOB_SOURCE_NAMES.includes('Empresas brasileiras (páginas oficiais)'),
   )
+  assert.ok(JOB_SOURCE_NAMES.includes('99Freelas (freelance)'))
   assert.equal(new Set(JOB_SOURCE_NAMES).size, JOB_SOURCE_NAMES.length)
 })
 
@@ -330,7 +332,7 @@ test('reports feed failures instead of hiding them', async () => {
   }))
 
   assert.deepEqual(result.jobs, [])
-  assert.equal(result.sources.length, 12)
+  assert.equal(result.sources.length, 13)
   assert.ok(result.sources.every((source) => source.status === 'error'))
   assert.ok(result.sources.every((source) => /503/.test(source.error)))
 })
