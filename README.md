@@ -3,26 +3,26 @@
 
 **▶ [Testar online](https://match-vagas-tau.vercel.app)**
 
-O Match Vagas busca oportunidades em 12 fontes e mostra a compatibilidade de cada vaga com o seu currículo — nota, habilidades que você já tem e as que faltam.
+O Match Vagas busca oportunidades em 13 fontes e mostra a compatibilidade de cada vaga com o seu currículo — nota, habilidades que você já tem e as que faltam.
 Você anexa o currículo uma vez e o app gera tags de busca, ranking por compatibilidade, plano de estudos e até carta de apresentação para cada vaga.
 Tudo em um só lugar: busca, perfil, candidaturas e acompanhamento, com os dados guardados apenas no seu navegador.
 
 ![Tela inicial do Match Vagas, com busca de vagas e menu de acessibilidade](docs/screenshot.svg)
 
-*Tela inicial: busca em 12 fontes, com acessibilidade para diferentes deficiências.*
+*Tela inicial: busca em 13 fontes, com acessibilidade para diferentes deficiências.*
 
 ## Decisões técnicas
 
 - **Privacidade primeiro:** perfil, currículo e candidaturas ficam só no navegador (localStorage/IndexedDB); nada é enviado para servidor.
 - **Sem nota inventada:** vagas sem habilidades reconhecíveis aparecem como "sem dados para comparar", em vez de receberem uma pontuação fabricada.
 - **Acessível para todos:** recursos para diferentes deficiências — tamanho de fonte ajustável, alto contraste, paleta segura para daltonismo, navegação por teclado, leitor de tela e linguagem simples.
-- **12 fontes com cache:** busca em 12 fontes públicas de vagas, com cache por termo para responder rápido e respeitar os limites das APIs. A 12ª fonte são as páginas oficiais de carreiras de 24 empresas brasileiras, consultadas direto nos ATS públicos de cada uma. Agregadores como Freehire e Conecta ficaram de fora por decisão de produto: a vaga vem da página oficial da empresa, com link direto para a candidatura e prioridade sobre a mesma vaga republicada em outro feed.
+- **13 fontes com cache:** busca em 13 fontes públicas de vagas e projetos freelance, com cache por termo para responder rápido e respeitar os limites das APIs. Uma delas são as páginas oficiais de carreiras de 24 empresas brasileiras, consultadas direto nos ATS públicos de cada uma. Agregadores como Freehire e Conecta ficaram de fora por decisão de produto: a vaga vem da página oficial da empresa, com link direto para a candidatura e prioridade sobre a mesma vaga republicada em outro feed.
 - **Identidade grafite e violeta:** gradientes, profundidade, cards com entrada animada e microinterações, mantendo acessibilidade — contraste, foco visível e animações desligáveis por `prefers-reduced-motion` ou pelo painel de acessibilidade.
 
 ## Funcionalidades
 
 - Interface organizada em abas — **Buscar vagas**, **Meu perfil**, **Candidaturas** e **Acompanhamento** (plano de estudos, meta da semana e estatísticas) — mostrando uma área por vez, com o endereço refletindo a aba (`#buscar`, `#perfil`, `#candidaturas`, `#acompanhamento`) para link direto e botão voltar funcionarem. Confirmar o currículo ou a importação do LinkedIn leva direto à aba de busca, já com as vagas carregando.
-- Busca vagas reais nos feeds públicos do [Arbeitnow](https://www.arbeitnow.com/), [Remote OK](https://remoteok.com/), [Jobicy](https://jobicy.com/), [RemoteJobs.org](https://remotejobs.org/), [We Work Remotely](https://weworkremotely.com/), [Adzuna Brasil](https://www.adzuna.com.br/), [Remotive](https://remotive.com/), [Himalayas](https://himalayas.app/) e [Working Nomads](https://www.workingnomads.com/), [Hacker News (Who is hiring)](https://news.ycombinator.com/) e [Jobspresso](https://jobspresso.co/), além das páginas oficiais de carreiras de 24 empresas brasileiras (Conta Azul, Omie, RD Station, Hotmart, VTEX, Wellhub, CI&T, Softplan, Sankhya, Stone, iFood, Nubank, Creditas, QuintoAndar, Loggi, Asaas, Bling, Pagar.me, Dock, Celcoin, Monuv, Clicksign, Qive e Nasajon), consultadas direto nos ATS públicos de cada uma, sem agregadores — 12 fontes no total.
+- Busca vagas reais nos feeds públicos do [Arbeitnow](https://www.arbeitnow.com/), [Remote OK](https://remoteok.com/), [Jobicy](https://jobicy.com/), [RemoteJobs.org](https://remotejobs.org/), [We Work Remotely](https://weworkremotely.com/), [Adzuna Brasil](https://www.adzuna.com.br/), [Remotive](https://remotive.com/), [Himalayas](https://himalayas.app/) e [Working Nomads](https://www.workingnomads.com/), [Hacker News (Who is hiring)](https://news.ycombinator.com/) e [Jobspresso](https://jobspresso.co/), além das páginas oficiais de carreiras de 24 empresas brasileiras (Conta Azul, Omie, RD Station, Hotmart, VTEX, Wellhub, CI&T, Softplan, Sankhya, Stone, iFood, Nubank, Creditas, QuintoAndar, Loggi, Asaas, Bling, Pagar.me, Dock, Celcoin, Monuv, Clicksign, Qive e Nasajon), consultadas direto nos ATS públicos de cada uma, sem agregadores — além dos projetos freelance públicos do 99Freelas, com filtro próprio para separar de vaga CLT: 13 fontes no total.
 - Exibe cargo, empresa, localidade, modalidade, data e competências, com link para o anúncio na fonte original.
 - Permite adicionar uma vaga encontrada ao painel de candidaturas com os dados preenchidos.
 - Cadastro e edição de vagas com cargo, empresa, status, data, link, descrição do anúncio e anotações. Ao acompanhar uma vaga da busca, a descrição dela vem preenchida automaticamente.
@@ -48,6 +48,7 @@ Tudo em um só lugar: busca, perfil, candidaturas e acompanhamento, com os dados
 - Alerta de vagas novas: o app guarda localmente as vagas já vistas; nas buscas seguintes, vagas nunca vistas e publicadas desde a última visita ganham o selo "Nova", com contador no topo dos resultados. Na primeira visita nada é marcado como novo. Com limiar de compatibilidade configurável (40–90%), as vagas novas acima do limiar aparecem na seção "Novas pra você". Sem conta e sem backend, o aviso vive no app — e-mail e push ficam fora por custo e infraestrutura.
 - Score explicado: cada cartão mostra "Por que X%?", com pontos positivos, lacunas, bônus de cargo e ligação das lacunas ao plano de estudos — sem nota inventada.
 - Tracker completo de candidaturas: etapas Para me candidatar, Enviada, Em análise, Teste, Entrevista, Resposta recebida, Oferta e Encerrada, com filtros, datas, notas e persistência local.
+- IA local no navegador (opcional): modelo aberto Qwen2.5-0.5B-Instruct via Transformers.js/WebGPU, baixado uma única vez (~460 MB) só quando a pessoa pede, para carta de apresentação, análise da vaga, leitura de currículo, sugestões de busca e cursos gratuitos por lacuna — tudo no aparelho, sem chave e sem enviar dados. Sem WebGPU, os fluxos sem IA continuam funcionando.
 - Perfil público compartilhável: rota `/p` com dados codificados no próprio link, sem servidor e sem dados sensíveis (sem e-mail, telefone ou candidaturas), com controle de visibilidade na aba Meu perfil.
 - Comparar vagas lado a lado: selecione 2 ou 3 vagas dos resultados para ver compatibilidade, salário, modalidade, local, fonte e habilidades em colunas.
 - Linha do tempo da candidatura: cada oportunidade registra eventos com data (criação, mudanças de status e anotações manuais) no próprio cartão. Candidaturas antigas ganham o evento inicial a partir das datas existentes, e a linha do tempo vai junto no backup.
@@ -81,7 +82,7 @@ npm install
 npm run dev
 ```
 
-Para validar o projeto (174 testes automatizados):
+Para validar o projeto (190 testes automatizados):
 
 ```bash
 npm test

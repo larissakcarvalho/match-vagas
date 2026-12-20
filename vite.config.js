@@ -1,7 +1,7 @@
 // Configuração do Vite (dev server e build).
 //
 // O plugin localAdzunaApi existe para o desenvolvimento se comportar como a
-// produção: na Vercel, /api/adzuna, /api/sources e /api/companies são as
+// produção: na Vercel, /api/adzuna, /api/sources, /api/companies e /api/freelance são as
 // funções serverless
 // da pasta api/; localmente, este middleware chama os mesmos handlers, com
 // as variáveis do .env. Assim o código do navegador usa sempre os mesmos
@@ -11,6 +11,7 @@ import { defineConfig, loadEnv } from 'vite'
 import { handleAdzunaRequest } from './api/adzuna.ts'
 import { handleSourcesRequest } from './api/sources.ts'
 import { handleCompaniesRequest } from './api/companies.ts'
+import { handleFreelanceRequest } from './api/freelance.ts'
 
 function localAdzunaApi(env) {
   return {
@@ -29,6 +30,11 @@ function localAdzunaApi(env) {
 
         if (pathname === '/api/companies') {
           handleCompaniesRequest(request, response).catch(next)
+          return
+        }
+
+        if (pathname === '/api/freelance') {
+          handleFreelanceRequest(request, response).catch(next)
           return
         }
 

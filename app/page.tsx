@@ -13,7 +13,7 @@ const JSON_LD = {
   name: 'Match Vagas',
   url: 'https://match-vagas-tau.vercel.app/',
   description:
-    'Busque vagas em 12 fontes públicas, veja a compatibilidade com seu perfil sem nota inventada e acompanhe suas candidaturas. Seus dados ficam só no seu navegador.',
+    'Busque vagas em 13 fontes públicas, veja a compatibilidade com seu perfil sem nota inventada e acompanhe suas candidaturas. Seus dados ficam só no seu navegador.',
   applicationCategory: 'BusinessApplication',
   operatingSystem: 'Any',
   inLanguage: 'pt-BR',
@@ -43,7 +43,7 @@ export default function HomePage() {
           sem nota inventada
         </h1>
         <p className="site-lead">
-          Pesquise vagas reais em 12 fontes públicas, compare cada
+          Pesquise vagas reais em 13 fontes públicas, compare cada
           oportunidade com o seu perfil e acompanhe suas candidaturas em um
           só lugar. Sem conta, sem cadastro: seu perfil, seu currículo e
           suas candidaturas ficam só no seu navegador.
@@ -58,7 +58,7 @@ export default function HomePage() {
         </div>
         <ul className="site-proof">
           <li>
-            <strong>12 fontes</strong> de vagas
+            <strong>13 fontes</strong> de vagas e freelance
           </li>
           <li>
             Score <strong>sem nota inventada</strong>
@@ -117,7 +117,7 @@ export default function HomePage() {
       <section className="site-cta-band">
         <h2>Pronto para ver o que combina com você?</h2>
         <p>
-          Monte seu perfil em minutos, busque nas 12 fontes e deixe a
+          Monte seu perfil em minutos, busque nas 13 fontes e deixe a
           compatibilidade separar o que vale a sua candidatura.
         </p>
         <Link className="site-button" href="/app">

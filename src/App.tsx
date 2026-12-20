@@ -2054,7 +2054,7 @@ function App() {
     }
   }
 
-  // Executa a busca nas 12 fontes. O requestId descarta resposta de busca
+  // Executa a busca nas 13 fontes. O requestId descarta resposta de busca
   // anterior que volte depois de uma mais nova (corrida clássica de rede).
   // Ao voltar, marca vagas nunca vistas com o selo "Nova" e guarda o
   // histórico de vistas para a próxima visita.

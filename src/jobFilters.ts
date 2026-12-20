@@ -162,7 +162,8 @@ function normalizeKeyPart(value: string): string {
 }
 
 // Agrupa a mesma vaga publicada em fontes diferentes. Critério
-// conservador: empresa e título normalizados idênticos. O cartão
+// conservador: tipo (vaga/freelance), empresa e título normalizados
+// idênticos — projeto freelance nunca agrupa com vaga CLT homônima. O cartão
 // principal é o de descrição mais completa; os demais viram links
 // "também em" no cartão, sem esconder nenhuma fonte.
 export interface GroupDuplicateJobsResult {
@@ -177,7 +178,7 @@ export function groupDuplicateJobs(
   const order: string[] = []
 
   for (const job of jobs ?? []) {
-    const key = `${normalizeKeyPart(job.company)}|${normalizeKeyPart(job.title)}`
+    const key = `${job.kind ?? 'vaga'}|${normalizeKeyPart(job.company)}|${normalizeKeyPart(job.title)}`
     if (!groups.has(key)) {
       groups.set(key, [])
       order.push(key)

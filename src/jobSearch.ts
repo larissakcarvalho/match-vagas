@@ -10,7 +10,10 @@
 // (Adzuna, Himalayas, Working Nomads e Jobspresso). As páginas oficiais
 // de carreiras das empresas brasileiras também passam pelo servidor
 // (api/companies.ts), que consulta cada ATS público e devolve as vagas
-// agrupadas por empresa — sem agregadores no meio.
+// agrupadas por empresa — sem agregadores no meio. Projetos freelance do
+// 99Freelas entram pela mesma busca (api/freelance.ts), marcados com
+// kind 'freelance' para a interface separar de vaga CLT; é só
+// descoberta, a proposta é enviada pela pessoa na plataforma.
 //
 // Princípio importante: falha de uma fonte não derruba a busca. searchJobs
 // devolve as vagas das fontes que responderam e o status de cada fonte,
@@ -34,6 +37,7 @@ const SOURCE_HOSTS: Record<JobSourceId, string> = {
   // 'empresas' não tem um domínio só: os hosts oficiais dos ATS estão em
   // COMPANY_HOSTS, conferidos à parte em safeHttpsUrl.
   empresas: '',
+  freelance99: '99freelas.com.br',
   arbeitnow: 'arbeitnow.com',
   remoteok: 'remoteok.com',
   jobicy: 'jobicy.com',
@@ -153,6 +157,10 @@ interface RawJobInput {
   sourceId: JobSourceId
   sourceName: string
   sourceUrl?: unknown
+  kind?: unknown
+  budgetText?: unknown
+  deadlineText?: unknown
+  proposalsCount?: unknown
 }
 
 function normalizeJob({
@@ -174,6 +182,10 @@ function normalizeJob({
   sourceId,
   sourceName,
   sourceUrl,
+  kind,
+  budgetText,
+  deadlineText,
+  proposalsCount,
 }: RawJobInput): Job | null {
   const safeUrl = safeHttpsUrl(sourceUrl, sourceId)
   if (!safeUrl || !title || !company) return null
@@ -203,6 +215,19 @@ function normalizeJob({
     sourceId,
     sourceName,
     sourceUrl: safeUrl,
+    ...(kind === 'freelance'
+      ? {
+          kind: 'freelance' as const,
+          budgetText: String(budgetText || 'Orçamento a combinar'),
+          deadlineText: String(deadlineText || ''),
+          proposalsCount:
+            typeof proposalsCount === 'number' &&
+            Number.isFinite(proposalsCount) &&
+            proposalsCount >= 0
+              ? proposalsCount
+              : null,
+        }
+      : {}),
   }
 }
 
@@ -699,6 +724,42 @@ export function parseCompanyJobs(payload: RawPayload): Job[] {
   return jobs
 }
 
+// Projetos freelance do 99Freelas: o servidor (api/freelance.ts) leu a
+// listagem pública e simplificou cada projeto; aqui ele vira Job com
+// kind 'freelance', orçamento/prazo/propostas próprios e o cliente como
+// "empresa" do cartão. Sem data de publicação confiável na listagem,
+// postedAt fica vazio (a interface mostra o tempo restante no lugar de
+// inventar uma data).
+export function parseFreelanceProjects(payload: RawPayload): Job[] {
+  if (!Array.isArray(payload?.projects)) {
+    throw new Error('A resposta do 99Freelas está em formato inesperado.')
+  }
+
+  return payload.projects
+    .filter((project: RawPayload) => project && typeof project === 'object')
+    .map((project: RawPayload) =>
+      normalizeJob({
+        id: `freelance99:${project.id || project.url}`,
+        title: project.title,
+        company: project.client || 'Cliente no 99Freelas',
+        location: 'Remoto',
+        remote: true,
+        tags: project.tags,
+        jobType: 'Freelance',
+        postedAt: project.postedAt,
+        description: project.description,
+        sourceId: 'freelance99',
+        sourceName: '99Freelas',
+        sourceUrl: project.url,
+        kind: 'freelance',
+        budgetText: project.budgetText,
+        deadlineText: project.deadlineText,
+        proposalsCount: project.proposalsCount,
+      }),
+    )
+    .filter((job: Job | null): job is Job => job !== null)
+}
+
 // Registro das fontes consultadas em cada busca. Três jeitos de carregar:
 // `api` (URL fixa do feed), `buildUrl(query, location)` (a fonte já filtra
 // pela consulta no servidor) e `fetchJobs` (fluxo próprio, caso do Hacker
@@ -728,6 +789,20 @@ const SOURCES: JobSource[] = [
     website: 'https://match-vagas-tau.vercel.app/',
     api: '/api/companies',
     parse: parseCompanyJobs,
+  },
+  {
+    // Freelance separado das vagas CLT pelo kind; a palavra-chave vai
+    // para a busca pública do 99Freelas no servidor, porque a listagem
+    // geral muda rápido demais para filtrar só localmente.
+    id: 'freelance99',
+    name: '99Freelas (freelance)',
+    website: 'https://www.99freelas.com.br/projects',
+    buildUrl: (query: string) => {
+      const params = new URLSearchParams({ query })
+      return `/api/freelance?${params.toString()}`
+    },
+    cacheKey: (query: string) => `freelance99:${normalizeText(query)}`,
+    parse: parseFreelanceProjects,
   },
   {
     id: 'arbeitnow',
@@ -819,7 +894,7 @@ const SOURCES: JobSource[] = [
   },
 ]
 
-// Nomes das fontes para a interface listar ("Ver as 12 fontes" no hero).
+// Nomes das fontes para a interface listar ("Ver as 13 fontes" no hero).
 // Deriva do registro acima de propósito: lista escrita à mão na tela já
 // dessincronizou uma vez (ficou com 11 nomes quando a fonte das empresas
 // entrou), então a tela lê daqui e nunca fica para trás.

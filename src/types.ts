@@ -71,6 +71,7 @@ export interface MatchResult {
 // brasileiras consultadas via api/companies.ts.
 export type JobSourceId =
   | 'empresas'
+  | 'freelance99'
   | 'arbeitnow'
   | 'remoteok'
   | 'jobicy'
@@ -108,6 +109,15 @@ export interface Job {
   sourceId: JobSourceId
   sourceName: string
   sourceUrl: string
+  // Projeto freelance (99Freelas) ou vaga de emprego. Ausente = vaga,
+  // para registros e fontes antigas continuarem válidos sem migração.
+  kind?: 'vaga' | 'freelance'
+  // Só freelance: orçamento declarado no anúncio (ou "a combinar" —
+  // a plataforma omite o valor do cliente), tempo restante para
+  // propostas e quantas propostas o projeto já recebeu.
+  budgetText?: string
+  deadlineText?: string
+  proposalsCount?: number | null
   // Preenchido pelo agrupamento de duplicadas (jobFilters.ts): a mesma
   // vaga publicada em outras fontes, como links "também em".
   alsoOn?: { sourceName: string; sourceUrl: string }[]
