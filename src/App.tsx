@@ -156,6 +156,29 @@ import {
 import type { JobAlertPreferences } from './jobAlerts.ts'
 import { explainMatch } from './matchExplanation.ts'
 import { encodePublicProfile } from './publicProfile.ts'
+import {
+  COURSE_PLAN_STORAGE_KEY,
+  LOCAL_AI_DOWNLOAD_MB,
+  LOCAL_AI_MODEL_NAME,
+  addCourseToPlan,
+  buildCoverLetterPrompt,
+  buildJobAnalysisPrompt,
+  buildResumeExtractionPrompt,
+  buildSearchSuggestionsPrompt,
+  cleanAiOutput,
+  detectLocalAiSupport,
+  parseCoursePlan,
+  parseExtractedResumeProfile,
+  parseSearchSuggestions,
+  recommendCoursesForGaps,
+} from './localAi.ts'
+import type {
+  CourseRecommendation,
+  ExtractedResumeProfile,
+  LocalAiSupport,
+  SearchSuggestion,
+} from './localAi.ts'
+import type { LocalAiProgress } from './localAiEngine.ts'
 import './App.css'
 
 // Tipos só da tela: o formulário de candidatura, o painel de ferramentas
@@ -173,8 +196,21 @@ interface ApplicationFormState {
 }
 
 type ToolPanel =
-  | { type: 'cover'; title: string; subtitle: string }
+  | {
+      type: 'cover'
+      title: string
+      subtitle: string
+      job: { title: string; company?: string; searchText?: string; tags?: string[] }
+      match: MatchResult | null | undefined
+    }
   | { type: 'interview'; title: string; subtitle: string; prep: InterviewPrep }
+  | {
+      type: 'analysis'
+      title: string
+      subtitle: string
+      job: Job
+      match: MatchResult | null | undefined
+    }
 
 interface AppNotice {
   message: string
@@ -547,6 +583,51 @@ function MatchControls({
 // (duplicadas agrupadas); as tags são limitadas a 4 para o cartão não virar
 // uma parede de selos — a compatibilidade usa a descrição completa, não só
 // as tags exibidas.
+// Bloco padrão da IA local: explica modelo, tamanho, privacidade e
+// mostra progresso/cancelar/erro. Usado na carta, na análise, na
+// leitura de currículo e nas sugestões de busca.
+function LocalAiStatus({
+  busy,
+  progress,
+  error,
+  onCancel,
+}: {
+  busy: boolean
+  progress: LocalAiProgress | null
+  error: string
+  onCancel: () => void
+}) {
+  return (
+    <div className="local-ai-status">
+      <p>
+        <strong>IA local ({LOCAL_AI_MODEL_NAME}):</strong> roda só neste
+        aparelho, sem custo e sem chave. Na primeira vez baixa cerca de{' '}
+        {LOCAL_AI_DOWNLOAD_MB} MB e depois fica em cache no navegador.
+        Seu currículo, perfil e vaga não saem daqui. Modelo pequeno pode
+        errar — revise antes de usar.
+      </p>
+      {busy && progress && (
+        <div aria-live="polite" role="status">
+          <p>{progress.message}</p>
+          {progress.phase === 'downloading' && (
+            <progress max={100} value={progress.percent}>
+              {progress.percent}%
+            </progress>
+          )}
+          <button className="text-button" onClick={onCancel} type="button">
+            Cancelar geração
+          </button>
+        </div>
+      )}
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
 function JobResultCard({
   job,
   match,
@@ -554,6 +635,7 @@ function JobResultCard({
   onTrack,
   isNew = false,
   onCoverLetter,
+  onAnalyzeJob,
   compareSelected = false,
   compareCount = 0,
   onToggleCompare,
@@ -564,6 +646,7 @@ function JobResultCard({
   onTrack: (job: Job) => void
   isNew?: boolean
   onCoverLetter: (job: Job, match: MatchResult | null | undefined) => void
+  onAnalyzeJob: (job: Job, match: MatchResult | null | undefined) => void
   compareSelected?: boolean
   compareCount?: number
   onToggleCompare: (job: Job) => void
@@ -650,6 +733,13 @@ function JobResultCard({
           type="button"
         >
           Carta de apresentação
+        </button>
+        <button
+          className="job-secondary-button"
+          onClick={() => onAnalyzeJob(job, match)}
+          type="button"
+        >
+          Analisar com IA local
         </button>
         <button
           aria-pressed={compareSelected}
@@ -997,6 +1087,24 @@ function App() {
   })
   const [toolPanel, setToolPanel] = useState<ToolPanel | null>(null)
   const [coverLetterText, setCoverLetterText] = useState('')
+  // IA local (Qwen2.5-0.5B no navegador): suporte detectado sob demanda,
+  // progresso do download/geração e resultados editáveis. Nada é salvo
+  // nem aplicado sem a pessoa revisar e aprovar.
+  const [aiSupport, setAiSupport] = useState<LocalAiSupport | null>(null)
+  const [aiProgress, setAiProgress] = useState<LocalAiProgress | null>(null)
+  const [aiBusy, setAiBusy] = useState('')
+  const [aiError, setAiError] = useState('')
+  const [analysisText, setAnalysisText] = useState('')
+  const [extractedProfile, setExtractedProfile] =
+    useState<ExtractedResumeProfile | null>(null)
+  const [searchSuggestions, setSearchSuggestions] = useState<SearchSuggestion[]>([])
+  const [coursePlan, setCoursePlan] = useState<CourseRecommendation[]>(() => {
+    try {
+      return parseCoursePlan(window.localStorage.getItem(COURSE_PLAN_STORAGE_KEY))
+    } catch {
+      return []
+    }
+  })
   const [copyMessage, setCopyMessage] = useState('')
   const toolDialogRef = useRef<HTMLDialogElement | null>(null)
   const [weeklyGoal, setWeeklyGoal] = useState(() => loadWeeklyGoal())
@@ -2111,20 +2219,192 @@ function App() {
   }
 
   function openCoverLetter(
-    jobLike: { title: string; company?: string },
+    jobLike: { title: string; company?: string; searchText?: string; tags?: string[] },
     match: MatchResult | null | undefined,
   ) {
     setCoverLetterText(
       buildCoverLetter({ profile, job: jobLike, match }),
     )
     setCopyMessage('')
+    setAiError('')
     setToolPanel({
       type: 'cover',
       title: `Carta de apresentação — ${jobLike.title}`,
       subtitle: jobLike.company
         ? `Para a vaga na ${jobLike.company}. Edite o texto antes de copiar: ele usa só o que está no seu perfil.`
         : 'Edite o texto antes de copiar: ele usa só o que está no seu perfil.',
+      job: jobLike,
+      match,
     })
+  }
+
+  function openJobAnalysis(job: Job, match: MatchResult | null | undefined) {
+    setAnalysisText('')
+    setAiError('')
+    setToolPanel({
+      type: 'analysis',
+      title: `Análise da vaga — ${job.title}`,
+      subtitle: job.company
+        ? `Na ${job.company}, com a IA rodando só neste aparelho.`
+        : 'Com a IA rodando só neste aparelho.',
+      job,
+      match,
+    })
+  }
+
+  // Roda uma tarefa da IA local com progresso e streaming. Sem WebGPU,
+  // explica e não quebra nada: os fluxos sem IA continuam disponíveis.
+  async function runLocalAiTask(
+    taskId: string,
+    messages: { role: 'system' | 'user'; content: string }[],
+    onPartial: (text: string) => void,
+    maxNewTokens = 420,
+  ): Promise<string | null> {
+    setAiError('')
+    const support = aiSupport ?? (await detectLocalAiSupport())
+    setAiSupport(support)
+    if (!support.supported) {
+      setAiError(support.reason)
+      return null
+    }
+    setAiBusy(taskId)
+    try {
+      const engine = await import('./localAiEngine.ts')
+      const text = await engine.generateWithLocalAi(messages, {
+        onProgress: setAiProgress,
+        onToken: onPartial,
+        maxNewTokens,
+      })
+      return cleanAiOutput(text)
+    } catch {
+      setAiError(
+        'A IA local não conseguiu rodar neste aparelho agora (download ou GPU). Nada foi perdido: use a versão sem IA ou tente de novo numa rede melhor.',
+      )
+      return null
+    } finally {
+      setAiBusy('')
+    }
+  }
+
+  async function handleAiCoverLetter() {
+    if (!toolPanel || toolPanel.type !== 'cover') return
+    const text = await runLocalAiTask(
+      'cover',
+      buildCoverLetterPrompt({
+        profile,
+        job: {
+          title: toolPanel.job.title,
+          company: toolPanel.job.company ?? '',
+          searchText: toolPanel.job.searchText ?? '',
+          tags: toolPanel.job.tags ?? [],
+        },
+        match: toolPanel.match,
+        resumeText,
+      }),
+      (partial) => setCoverLetterText(partial),
+    )
+    if (text) setCoverLetterText(text)
+  }
+
+  async function handleAiJobAnalysis() {
+    if (!toolPanel || toolPanel.type !== 'analysis') return
+    const text = await runLocalAiTask(
+      'analysis',
+      buildJobAnalysisPrompt({ profile, job: toolPanel.job, match: toolPanel.match }),
+      (partial) => setAnalysisText(partial),
+      520,
+    )
+    if (text) setAnalysisText(text)
+  }
+
+  async function handleAiReadResume() {
+    if (!resumeText.trim()) {
+      setResumeError(
+        'Cole o texto do currículo (ou anexe e cole o texto) para a IA local ler. O texto não sai deste aparelho.',
+      )
+      return
+    }
+    setResumeError('')
+    let partial = ''
+    const text = await runLocalAiTask(
+      'resume',
+      buildResumeExtractionPrompt(resumeText),
+      (chunk) => {
+        partial = chunk
+      },
+      520,
+    )
+    if (!text) return
+    const extracted = parseExtractedResumeProfile(text || partial, resumeText)
+    if (!extracted) {
+      setAiError(
+        'A IA local não conseguiu estruturar o currículo desta vez. O preenchimento manual e a sugestão de habilidades sem IA continuam disponíveis.',
+      )
+      return
+    }
+    setExtractedProfile(extracted)
+    // Preenche os campos para revisão: nada é salvo até a pessoa clicar
+    // em "Salvar perfil" depois de conferir.
+    if (extracted.skills.length > 0) {
+      setProfileSkillsText(
+        [...new Set([...profile.skills.map(getProfileSkillLabel), ...extracted.skills])].join(', '),
+      )
+    }
+    if (extracted.desiredRoles.length > 0) {
+      setProfileRolesText(
+        [...new Set([...profile.desiredRoles, ...extracted.desiredRoles])].join(', '),
+      )
+    }
+    setProfileMessage(
+      'IA local leu o currículo e preencheu os campos acima para sua revisão. Confira, edite e só então clique em Salvar perfil.',
+    )
+  }
+
+  async function handleAiSearchSuggestions() {
+    const extracted: ExtractedResumeProfile = extractedProfile ?? {
+      skills: profile.skills.map(getProfileSkillLabel),
+      skillIds: profile.skills,
+      desiredRoles: profile.desiredRoles,
+      experiences: [],
+      education: [],
+      languages: [],
+      uncertain: [],
+    }
+    const text = await runLocalAiTask(
+      'search-suggestions',
+      buildSearchSuggestionsPrompt(extracted, profile),
+      () => undefined,
+      360,
+    )
+    if (!text) return
+    const suggestions = parseSearchSuggestions(text)
+    if (suggestions.length === 0) {
+      setAiError('A IA local não gerou sugestões aproveitáveis desta vez. A busca manual segue normal.')
+      return
+    }
+    setSearchSuggestions(suggestions)
+  }
+
+  function handleApplySearchSuggestion(suggestion: SearchSuggestion) {
+    setOnlineQuery(suggestion.query)
+    setJobModality(suggestion.modality)
+    selectTab('buscar')
+    runOnlineSearch(suggestion.query, onlineLocation)
+  }
+
+  function handleAddCourseToPlan(course: CourseRecommendation) {
+    const next = addCourseToPlan(coursePlan, course)
+    setCoursePlan(next)
+    try {
+      window.localStorage.setItem(COURSE_PLAN_STORAGE_KEY, JSON.stringify(next))
+    } catch {
+      // Sem armazenamento, o plano vale só nesta sessão.
+    }
+  }
+
+  async function handleCancelAi() {
+    const engine = await import('./localAiEngine.ts')
+    engine.cancelLocalAiGeneration()
   }
 
   function openInterviewPrep(
@@ -2960,6 +3240,7 @@ function App() {
                     key={job.id}
                     match={jobMatches.get(job.id)}
                     onCoverLetter={openCoverLetter}
+                    onAnalyzeJob={openJobAnalysis}
                     onToggleCompare={handleToggleCompare}
                     onTrack={openTrackJob}
                   />
@@ -3066,6 +3347,7 @@ function App() {
                           key={job.id}
                           match={match}
                           onCoverLetter={openCoverLetter}
+                          onAnalyzeJob={openJobAnalysis}
                           onToggleCompare={handleToggleCompare}
                           onTrack={openTrackJob}
                           suggestionReasons={reasons}
@@ -3588,6 +3870,76 @@ function App() {
             >
               Analisar texto e sugerir habilidades
             </button>
+            <LocalAiStatus
+              busy={aiBusy === 'resume' || aiBusy === 'search-suggestions'}
+              error={aiError}
+              onCancel={handleCancelAi}
+              progress={aiProgress}
+            />
+            <div className="dialog-actions">
+              <button
+                className="secondary-button"
+                disabled={aiBusy !== ''}
+                onClick={handleAiReadResume}
+                type="button"
+              >
+                {aiBusy === 'resume'
+                  ? 'Lendo currículo com IA local…'
+                  : 'Ler currículo com IA local'}
+              </button>
+              <button
+                className="secondary-button"
+                disabled={aiBusy !== ''}
+                onClick={handleAiSearchSuggestions}
+                type="button"
+              >
+                {aiBusy === 'search-suggestions'
+                  ? 'Sugerindo buscas…'
+                  : 'Sugerir buscas a partir do perfil'}
+              </button>
+            </div>
+            {extractedProfile && (
+              <div aria-live="polite" className="extracted-profile" role="status">
+                <h4>O que a IA local leu do currículo (confira antes de salvar)</h4>
+                {extractedProfile.skills.length > 0 && (
+                  <p><strong>Stack:</strong> {extractedProfile.skills.join(', ')}</p>
+                )}
+                {extractedProfile.experiences.length > 0 && (
+                  <p><strong>Experiências:</strong> {extractedProfile.experiences.join('; ')}</p>
+                )}
+                {extractedProfile.education.length > 0 && (
+                  <p><strong>Formação:</strong> {extractedProfile.education.join('; ')}</p>
+                )}
+                {extractedProfile.languages.length > 0 && (
+                  <p><strong>Idiomas:</strong> {extractedProfile.languages.join('; ')}</p>
+                )}
+                {extractedProfile.uncertain.length > 0 && (
+                  <p>
+                    <strong>Conferir:</strong> {extractedProfile.uncertain.join('; ')}
+                  </p>
+                )}
+              </div>
+            )}
+            {searchSuggestions.length > 0 && (
+              <div className="search-suggestions">
+                <h4>Buscas sugeridas pela IA local (você aprova antes de aplicar)</h4>
+                <ul>
+                  {searchSuggestions.map((suggestion) => (
+                    <li key={suggestion.query}>
+                      <strong>{suggestion.query}</strong> · {suggestion.role}
+                      <span>{suggestion.reason}</span>
+                      <button
+                        className="secondary-button"
+                        onClick={() => handleApplySearchSuggestion(suggestion)}
+                        type="button"
+                      >
+                        Aplicar e buscar
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         </div>
         <div className="linkedin-block">
@@ -4068,6 +4420,54 @@ function App() {
               </li>
             ))}
           </ol>
+          <div className="course-recommendations">
+            <h3>Cursos gratuitos para preencher essas lacunas</h3>
+            <p>
+              Recomendações de um catálogo conferido manualmente — a IA não
+              inventa curso nem preço. “Grátis confirmado” é oferta gratuita
+              pública; “verificar gratuidade” pede conferência na página
+              oficial.
+            </p>
+            <ul>
+              {recommendCoursesForGaps(displayedStudyPlan).map((course) => (
+                <li key={course.course}>
+                  <a href={course.url} rel="noopener noreferrer" target="_blank">
+                    {course.course}
+                  </a>{' '}
+                  · {course.provider} · {course.hours} ·{' '}
+                  {course.free === 'confirmado'
+                    ? 'grátis confirmado'
+                    : 'verificar gratuidade'}
+                  <span>{course.why}</span>
+                  <button
+                    className="text-button"
+                    disabled={coursePlan.some((item) => item.course === course.course)}
+                    onClick={() => handleAddCourseToPlan(course)}
+                    type="button"
+                  >
+                    {coursePlan.some((item) => item.course === course.course)
+                      ? 'Já está no seu plano ✓'
+                      : 'Adicionar ao meu plano'}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {coursePlan.length > 0 && (
+              <>
+                <h4>Meu plano de cursos</h4>
+                <ul>
+                  {coursePlan.map((course) => (
+                    <li key={course.course}>
+                      <a href={course.url} rel="noopener noreferrer" target="_blank">
+                        {course.course}
+                      </a>{' '}
+                      · {course.provider} · {course.hours}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
           <div className="study-plan-actions">
             <button
               className="job-track-button"
@@ -4439,7 +4839,9 @@ function App() {
                 <p className="eyebrow">
                   {toolPanel.type === 'cover'
                     ? 'CARTA DE APRESENTAÇÃO'
-                    : 'PREPARAÇÃO PARA ENTREVISTA'}
+                    : toolPanel.type === 'analysis'
+                      ? 'ANÁLISE DA VAGA COM IA LOCAL'
+                      : 'PREPARAÇÃO PARA ENTREVISTA'}
                 </p>
                 <h2 id="tool-panel-title">{toolPanel.title}</h2>
                 <p className="section-description">{toolPanel.subtitle}</p>
@@ -4456,6 +4858,24 @@ function App() {
 
             {toolPanel.type === 'cover' && (
               <>
+                <LocalAiStatus
+                  busy={aiBusy === 'cover'}
+                  error={aiError}
+                  onCancel={handleCancelAi}
+                  progress={aiProgress}
+                />
+                <div className="dialog-actions">
+                  <button
+                    className="secondary-button"
+                    disabled={aiBusy !== ''}
+                    onClick={handleAiCoverLetter}
+                    type="button"
+                  >
+                    {aiBusy === 'cover'
+                      ? 'Gerando com IA local…'
+                      : 'Gerar carta com IA local'}
+                  </button>
+                </div>
                 <label className="form-field">
                   <span>Texto da carta (editável)</span>
                   <textarea
@@ -4486,6 +4906,78 @@ function App() {
                     type="button"
                   >
                     Copiar carta
+                  </button>
+                </div>
+              </>
+            )}
+
+            {toolPanel.type === 'analysis' && (
+              <>
+                <LocalAiStatus
+                  busy={aiBusy === 'analysis'}
+                  error={aiError}
+                  onCancel={handleCancelAi}
+                  progress={aiProgress}
+                />
+                {toolPanel.match?.missingIds &&
+                  toolPanel.match.missingIds.length > 0 && (
+                    <div className="course-recommendations">
+                      <h3>Cursos gratuitos para as lacunas desta vaga</h3>
+                      <ul>
+                        {recommendCoursesForGaps(
+                          toolPanel.match.missingIds.map((skillId, index) => ({
+                            skillId,
+                            label: toolPanel.match?.missing[index],
+                          })),
+                        ).map((course) => (
+                          <li key={course.course}>
+                            <a href={course.url} rel="noopener noreferrer" target="_blank">
+                              {course.course}
+                            </a>{' '}
+                            · {course.provider} · {course.hours} ·{' '}
+                            {course.free === 'confirmado'
+                              ? 'grátis confirmado'
+                              : 'verificar gratuidade'}
+                            <span>{course.why}</span>
+                            <button
+                              className="text-button"
+                              onClick={() => handleAddCourseToPlan(course)}
+                              type="button"
+                            >
+                              Adicionar ao plano de estudos
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                <label className="form-field">
+                  <span>Análise (editável)</span>
+                  <textarea
+                    maxLength={6000}
+                    onChange={(event) => setAnalysisText(event.target.value)}
+                    placeholder="Clique em Analisar com IA local para gerar a análise aqui."
+                    rows={14}
+                    value={analysisText}
+                  />
+                </label>
+                <div className="dialog-actions">
+                  <button
+                    className="text-button"
+                    onClick={() => setToolPanel(null)}
+                    type="button"
+                  >
+                    Fechar
+                  </button>
+                  <button
+                    className="primary-button"
+                    disabled={aiBusy !== ''}
+                    onClick={handleAiJobAnalysis}
+                    type="button"
+                  >
+                    {aiBusy === 'analysis'
+                      ? 'Analisando…'
+                      : 'Analisar com IA local'}
                   </button>
                 </div>
               </>
