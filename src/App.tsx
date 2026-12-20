@@ -667,9 +667,6 @@ function JobResultCard({
       </div>
       <h3>
         {job.title}
-        {job.kind === 'freelance' && (
-          <span className="job-freelance-badge">Freelance</span>
-        )}
         {isNew && <span className="job-new-badge">Nova</span>}
       </h3>
       <p className="job-company">{job.company}</p>
@@ -681,18 +678,6 @@ function JobResultCard({
         {job.jobType && <span className="job-tag">{job.jobType}</span>}
         {formatSalary(job) && (
           <span className="job-tag job-salary">{formatSalary(job)}</span>
-        )}
-        {job.kind === 'freelance' && job.budgetText && (
-          <span className="job-tag job-salary">{job.budgetText}</span>
-        )}
-        {job.kind === 'freelance' && job.deadlineText && (
-          <span className="job-tag">{job.deadlineText}</span>
-        )}
-        {job.kind === 'freelance' && job.proposalsCount !== null && job.proposalsCount !== undefined && (
-          <span className="job-tag">
-            {job.proposalsCount}{' '}
-            {job.proposalsCount === 1 ? 'proposta' : 'propostas'}
-          </span>
         )}
       </div>
       {job.alsoOn && job.alsoOn.length > 0 && (
@@ -731,9 +716,7 @@ function JobResultCard({
           rel="noopener noreferrer"
           target="_blank"
         >
-          {job.kind === 'freelance'
-            ? `Ver projeto e enviar proposta no ${job.sourceName}`
-            : `Ver vaga no ${job.sourceName}`}
+          Ver vaga no {job.sourceName}
           <Icon name="external" />
         </a>
         <button
@@ -744,15 +727,13 @@ function JobResultCard({
           <Icon name="plus" />
           Acompanhar
         </button>
-        {job.kind !== 'freelance' && (
-          <button
-            className="job-secondary-button"
-            onClick={() => onCoverLetter(job, match)}
-            type="button"
-          >
-            Carta de apresentação
-          </button>
-        )}
+        <button
+          className="job-secondary-button"
+          onClick={() => onCoverLetter(job, match)}
+          type="button"
+        >
+          Carta de apresentação
+        </button>
         <button
           className="job-secondary-button"
           onClick={() => onAnalyzeJob(job, match)}
@@ -1019,9 +1000,6 @@ function App() {
   const [jobSort, setJobSort] = useState('relevance')
   const [jobMinScore, setJobMinScore] = useState(0)
   const [jobModality, setJobModality] = useState<ModalityFilter>('all')
-  // Vaga CLT e projeto freelance são buscas diferentes: o filtro separa
-  // os dois (padrão: tudo, para a fonte nova não ficar escondida).
-  const [jobKind, setJobKind] = useState<'all' | 'vaga' | 'freelance'>('all')
   const [jobMinSalary, setJobMinSalary] = useState('')
   const [dismissedSearchTags, setDismissedSearchTags] = useState<string[]>([])
   const [onlineQuery, setOnlineQuery] = useState('')
@@ -1353,23 +1331,11 @@ function App() {
     () => groupDuplicateJobs(jobResults),
     [jobResults],
   )
-  const kindCounts = {
-    vaga: uniqueJobs.filter((job) => job.kind !== 'freelance').length,
-    freelance: uniqueJobs.filter((job) => job.kind === 'freelance').length,
-  }
-  const kindFilteredJobs =
-    jobKind === 'all'
-      ? uniqueJobs
-      : uniqueJobs.filter((job) =>
-          jobKind === 'freelance'
-            ? job.kind === 'freelance'
-            : job.kind !== 'freelance',
-        )
   const {
     visible: filteredJobs,
     hiddenCount: hiddenByJobFilters,
     keptWithoutInfo: keptWithoutJobInfo,
-  } = filterJobs(kindFilteredJobs, {
+  } = filterJobs(uniqueJobs, {
     modality: jobModality,
     minSalary: Number(jobMinSalary) || 0,
   })
@@ -2088,7 +2054,7 @@ function App() {
     }
   }
 
-  // Executa a busca nas 13 fontes. O requestId descarta resposta de busca
+  // Executa a busca nas 12 fontes. O requestId descarta resposta de busca
   // anterior que volte depois de uma mais nova (corrida clássica de rede).
   // Ao voltar, marca vagas nunca vistas com o selo "Nova" e guarda o
   // histórico de vistas para a próxima visita.
@@ -2833,7 +2799,7 @@ function App() {
               o diferencial aparece em segundos e a lista completa das
               fontes continua acessível, recolhida, sem esconder nada. */}
           <ul aria-label="Como o Match Vagas funciona" className="hero-proof-list">
-            <li>{JOB_SOURCE_NAMES.length} fontes de vagas e freelance</li>
+            <li>{JOB_SOURCE_NAMES.length} fontes de vagas</li>
             <li>Score sem nota inventada</li>
             <li>Dados só no seu navegador</li>
             <li>Sem IA externa</li>
@@ -3156,35 +3122,6 @@ function App() {
 
           {!isSearching && jobResults.length > 0 && (
             <div className="job-filters">
-              <div
-                aria-label="Tipo de oportunidade"
-                className="job-kind-filter"
-                role="group"
-              >
-                {(
-                  [
-                    { value: 'all', label: `Tudo (${kindCounts.vaga + kindCounts.freelance})` },
-                    { value: 'vaga', label: `Vagas (${kindCounts.vaga})` },
-                    {
-                      value: 'freelance',
-                      label: `Freelance (${kindCounts.freelance})`,
-                    },
-                  ] as const
-                ).map((option) => (
-                  <button
-                    aria-pressed={jobKind === option.value}
-                    className={`job-kind-button ${jobKind === option.value ? 'job-kind-active' : ''}`}
-                    key={option.value}
-                    onClick={() => {
-                      setJobKind(option.value)
-                      setVisibleJobCount(20)
-                    }}
-                    type="button"
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
               <label className="match-control-field" htmlFor="job-modality">
                 <span>Modalidade</span>
                 <select
@@ -3580,9 +3517,7 @@ function App() {
                               rel="noopener noreferrer"
                               target="_blank"
                             >
-                              {job.kind === 'freelance'
-            ? `Ver projeto e enviar proposta no ${job.sourceName}`
-            : `Ver vaga no ${job.sourceName}`}
+                              Ver vaga no {job.sourceName}
                             </a>
                           </span>
                         </td>
