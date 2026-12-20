@@ -52,6 +52,10 @@ const TECHNICAL_MESSAGE_PATTERNS = [
   /is not a function/i,
   /cannot read propert/i,
   /indexeddb/i,
+  // Erro do pdf.js quando o worker não carrega ou é configurado
+  // errado; nunca deve aparecer cru para a pessoa.
+  /workersrc/i,
+  /invalid [`'"]?\w+[`'"]? type/i,
 ]
 
 function errorChain(error: unknown): unknown[] {

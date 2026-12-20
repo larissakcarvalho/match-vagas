@@ -8,18 +8,23 @@ import { createChunkLoadError } from './chunkReload.ts'
 
 type PdfjsModule = typeof import('pdfjs-dist/legacy/build/pdf.mjs')
 
+// URL pública do worker do pdf.js. O arquivo é copiado de
+// node_modules para public/ no predev/prebuild
+// (scripts/copy-pdf-worker.mjs), então é sempre da mesma versão da
+// biblioteca. Precisa ser string: o import com "?url" é sintaxe do
+// Vite e, no build do Next, não devolve uma string — o pdf.js então
+// lança "Invalid `workerSrc` type." e a leitura do currículo falha.
+export const PDF_WORKER_SRC = '/pdf.worker.min.mjs'
+
 let pdfjsPromise: Promise<PdfjsModule> | null = null
 
 async function loadPdfjs(): Promise<PdfjsModule> {
   if (!pdfjsPromise) {
     pdfjsPromise = (async () => {
       let pdfjs: PdfjsModule
-      let worker: { default: string }
       try {
-        ;[pdfjs, worker] = await Promise.all([
-          import('pdfjs-dist/legacy/build/pdf.mjs'),
-          import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'),
-        ])
+        pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+        pdfjs.GlobalWorkerOptions.workerSrc = PDF_WORKER_SRC
       } catch (error) {
         // Chunk do pdf.js sumiu (deploy novo com a página antiga
         // aberta) ou a rede falhou: limpa a promessa para uma próxima
@@ -28,7 +33,6 @@ async function loadPdfjs(): Promise<PdfjsModule> {
         pdfjsPromise = null
         throw createChunkLoadError(error)
       }
-      pdfjs.GlobalWorkerOptions.workerSrc = worker.default
       return pdfjs
     })()
   }
