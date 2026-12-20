@@ -16,7 +16,8 @@ Tudo em um só lugar: busca, perfil, candidaturas e acompanhamento, com os dados
 - **Privacidade primeiro:** perfil, currículo e candidaturas ficam só no navegador (localStorage/IndexedDB); nada é enviado para servidor.
 - **Sem nota inventada:** vagas sem habilidades reconhecíveis aparecem como "sem dados para comparar", em vez de receberem uma pontuação fabricada.
 - **Acessível para todos:** recursos para diferentes deficiências — tamanho de fonte ajustável, alto contraste, paleta segura para daltonismo, navegação por teclado, leitor de tela e linguagem simples.
-- **12 fontes com cache:** busca em 12 fontes públicas de vagas, com cache por termo para responder rápido e respeitar os limites das APIs.
+- **12 fontes com cache:** busca em 12 fontes públicas de vagas, com cache por termo para responder rápido e respeitar os limites das APIs. A 12ª fonte são as páginas oficiais de carreiras de 24 empresas brasileiras, consultadas direto nos ATS públicos de cada uma. Agregadores como Freehire e Conecta ficaram de fora por decisão de produto: a vaga vem da página oficial da empresa, com link direto para a candidatura e prioridade sobre a mesma vaga republicada em outro feed.
+- **Identidade grafite e violeta:** gradientes, profundidade, cards com entrada animada e microinterações, mantendo acessibilidade — contraste, foco visível e animações desligáveis por `prefers-reduced-motion` ou pelo painel de acessibilidade.
 
 ## Funcionalidades
 
@@ -44,7 +45,10 @@ Tudo em um só lugar: busca, perfil, candidaturas e acompanhamento, com os dados
 - Instalável como aplicativo (PWA): manifest e ícone na identidade violeta permitem adicionar o Match Vagas à tela inicial; o service worker usa rede primeiro para a página (deploy novo aparece na hora, sem servir versão velha) e cache só para arquivos com hash no nome.
 - Carta de apresentação por vaga: nos cartões da busca e das candidaturas, gera um texto pronto em português a partir do perfil e das habilidades que você tem e a vaga pede, editável antes de copiar. É um modelo local, sem IA externa e sem inventar experiência.
 - Preparação para entrevista: em cada candidatura, painel com roteiro "fale sobre você", perguntas prováveis sobre as habilidades da vaga (incluindo as que faltam, com dica de resposta honesta) e perguntas clássicas.
-- Alerta de vagas novas: o app guarda localmente as vagas já vistas; nas buscas seguintes, vagas nunca vistas e publicadas desde a última visita ganham o selo "Nova", com contador no topo dos resultados. Na primeira visita nada é marcado como novo.
+- Alerta de vagas novas: o app guarda localmente as vagas já vistas; nas buscas seguintes, vagas nunca vistas e publicadas desde a última visita ganham o selo "Nova", com contador no topo dos resultados. Na primeira visita nada é marcado como novo. Com limiar de compatibilidade configurável (40–90%), as vagas novas acima do limiar aparecem na seção "Novas pra você". Sem conta e sem backend, o aviso vive no app — e-mail e push ficam fora por custo e infraestrutura.
+- Score explicado: cada cartão mostra "Por que X%?", com pontos positivos, lacunas, bônus de cargo e ligação das lacunas ao plano de estudos — sem nota inventada.
+- Tracker completo de candidaturas: etapas Para me candidatar, Enviada, Em análise, Teste, Entrevista, Resposta recebida, Oferta e Encerrada, com filtros, datas, notas e persistência local.
+- Perfil público compartilhável: rota `/p` com dados codificados no próprio link, sem servidor e sem dados sensíveis (sem e-mail, telefone ou candidaturas), com controle de visibilidade na aba Meu perfil.
 - Comparar vagas lado a lado: selecione 2 ou 3 vagas dos resultados para ver compatibilidade, salário, modalidade, local, fonte e habilidades em colunas.
 - Linha do tempo da candidatura: cada oportunidade registra eventos com data (criação, mudanças de status e anotações manuais) no próprio cartão. Candidaturas antigas ganham o evento inicial a partir das datas existentes, e a linha do tempo vai junto no backup.
 - Exportar candidaturas em CSV: planilha com empresa, cargo, status, data, link, compatibilidade e anotações.
@@ -62,13 +66,13 @@ O endpoint `/api/adzuna` é servido localmente pelo Vite e, em produção, como 
 
 ## Tecnologias
 
-React, Next.js e TypeScript (migração do Vite para o Next em andamento nesta branch, ver abaixo), `localStorage`, IndexedDB, pdf.js (`pdfjs-dist`) para ler PDFs e `fflate` para ler DOCX, ODT e o ZIP da exportação do LinkedIn no navegador.
+React, Next.js (App Router) e TypeScript, `localStorage`, IndexedDB, pdf.js (`pdfjs-dist`) para ler PDFs e `fflate` para ler DOCX, ODT e o ZIP da exportação do LinkedIn no navegador.
 
 ### Migração para TypeScript
 
 A migração é incremental, um módulo por vez, sem mudar comportamento e com os testes verdes a cada etapa. Na etapa 1 foram convertidos o núcleo puro — `src/types.ts` (tipos centrais de vaga, perfil, compatibilidade e fontes), `src/skills.ts` (dicionário e normalização de habilidades), `src/match.ts` (nota de compatibilidade), `src/ranking.ts` (ordenação e filtro por nota) e `src/jobSearch.ts` (as 11 fontes e a normalização das vagas). Na etapa 2 entraram os módulos de domínio fora da interface — perfil (`src/profile.ts`), candidaturas e estatísticas (`src/applications.ts`, `src/applicationInsights.ts`), currículo (`src/resume.ts`, `src/resumeText.ts`, `src/resumeStorage.ts`, `src/pdfText.ts`), importação do LinkedIn (`src/linkedin.ts`), filtros de modalidade/salário e duplicadas (`src/jobFilters.ts`), comparador (`src/compare.ts`), plano de estudos (`src/studyPlan.ts`), vagas relacionadas (`src/relatedJobs.ts`), tags de busca (`src/searchTags.ts`) e a recuperação de chunk do leitor de currículo (`src/chunkReload.ts`), com os tipos de candidatura e currículo em `src/types.ts`. Na etapa 3 entraram o restante fora da interface principal — backup (`src/backup.ts`), ferramentas de carreira (`src/careerTools.ts`: carta de apresentação, preparação para entrevista, alerta de vagas novas, CSV e meta semanal), acessibilidade (`src/accessibility.ts`), abas (`src/tabs.ts`), busca automática (`src/autoSearch.ts`) e as funções serverless (`api/adzuna.ts`, `api/sources.ts`, com tipos estruturais mínimos de requisição/resposta, sem nova dependência), com os tipos de aba, acessibilidade, backup e vagas vistas em `src/types.ts`. Na etapa 4 entrou a interface — `src/App.tsx` e `src/main.tsx` em TSX, com tipos de props, estado, eventos e refs, sem mudar comportamento nem visual (o arquivo continua único, sem divisão em componentes, para a conversão ser só tipagem). Dado que entra de fora (localStorage, arquivo, importação) continua sendo validado em tempo de execução; o tipo não substitui essa conferência. Com isso, todo o código do app está em TypeScript; continuam em JavaScript só os testes (`src/*.test.js`, que rodam direto no Node) e a configuração do Vite (`vite.config.js`). O `tsconfig.json` confere `src/**/*.ts`, `src/**/*.tsx` e `api/**/*.ts` (`npm run typecheck`). ### Migração para Next.js
 
-Com o TypeScript concluído, a migração seguinte é do Vite para o Next.js (App Router), também em etapas e sem mudar o comportamento do app: as páginas públicas — início (`/`), como funciona (`/como-funciona`) e privacidade (`/privacidade`) — são renderizadas no servidor, com metadados e cartão de compartilhamento próprios, e a área do app (`/app`) continua client-side exatamente como era, porque perfil, currículo e candidaturas nunca saem do navegador. A produção continua na versão Vite até o cutover ser aprovado; esta branch é conferida pelo preview da Vercel.
+Com o TypeScript concluído, a migração seguinte é do Vite para o Next.js (App Router), também em etapas e sem mudar o comportamento do app: as páginas públicas — início (`/`), como funciona (`/como-funciona`) e privacidade (`/privacidade`) — são renderizadas no servidor, com metadados e cartão de compartilhamento próprios, e a área do app (`/app`) continua client-side exatamente como era, porque perfil, currículo e candidaturas nunca saem do navegador. A produção roda em Next.js na Vercel: páginas públicas renderizadas no servidor e o app em `/app`, com deploy automático a cada merge na `main`.
 
 ## Executar localmente
 
@@ -77,7 +81,7 @@ npm install
 npm run dev
 ```
 
-Para validar o projeto:
+Para validar o projeto (173 testes automatizados):
 
 ```bash
 npm test
