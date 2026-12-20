@@ -8,12 +8,12 @@ import { SiteShell } from '../_components/site-shell.tsx'
 export const metadata: Metadata = {
   title: 'Como funciona',
   description:
-    'Entenda como o Match Vagas busca vagas em 12 fontes, calcula a compatibilidade com o seu perfil sem nota inventada e ajuda a acompanhar suas candidaturas.',
+    'Entenda como o Match Vagas busca vagas em 13 fontes, calcula a compatibilidade com o seu perfil sem nota inventada e ajuda a acompanhar suas candidaturas.',
   alternates: { canonical: '/como-funciona' },
   openGraph: {
     title: 'Como funciona · Match Vagas',
     description:
-      'Do perfil à candidatura acompanhada: busca em 12 fontes, compatibilidade explicada e plano de estudos.',
+      'Do perfil à candidatura acompanhada: busca em 13 fontes, compatibilidade explicada e plano de estudos.',
     url: '/como-funciona',
   },
 }
@@ -48,9 +48,9 @@ export default function ComoFuncionaPage() {
           <span className="site-step-number" aria-hidden="true">
             2
           </span>
-          <h2>Busque em 12 fontes</h2>
+          <h2>Busque em 13 fontes</h2>
           <p>
-            Uma busca consulta 12 fontes públicas de vagas de uma vez. Você
+            Uma busca consulta 13 fontes públicas de vagas de uma vez. Você
             filtra por cargo, local, modalidade e data, e as vagas
             repetidas entre fontes são agrupadas para não poluir a lista.
           </p>

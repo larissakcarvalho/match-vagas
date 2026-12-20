@@ -4422,3 +4422,61 @@ input:focus, select:focus, textarea:focus {
   animation: none !important;
   transition: none !important;
 }
+
+/* Freelance (99Freelas): selo do projeto e filtro Vagas/Freelance na
+   mesma identidade clara + violeta do restante do app. */
+.job-freelance-badge {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 2px 10px;
+  border: 1px solid #8b76d6;
+  border-radius: 999px;
+  background: #ece9fb;
+  color: #4c1d95;
+  font-size: 12px;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.job-kind-filter {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+}
+
+.job-kind-button {
+  min-height: 38px;
+  padding: 7px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #262a45;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.job-kind-button:hover {
+  background: #e0d9f8;
+}
+
+.job-kind-button.job-kind-active {
+  background: linear-gradient(120deg, #6d28d9, #7c3aed);
+  color: #fff;
+  box-shadow: 0 6px 16px rgb(109 40 217 / 28%);
+}
+
+.job-kind-button:focus-visible {
+  outline: 3px solid #8b76d6;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .job-kind-button {
+    transition: none;
+  }
+}

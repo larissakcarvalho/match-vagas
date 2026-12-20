@@ -318,7 +318,7 @@ test('reports feed failures instead of hiding them', async () => {
   }))
 
   assert.deepEqual(result.jobs, [])
-  assert.equal(result.sources.length, 12)
+  assert.equal(result.sources.length, 13)
   assert.ok(result.sources.every((source) => source.status === 'error'))
   assert.ok(result.sources.every((source) => /503/.test(source.error)))
 })
