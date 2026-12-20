@@ -851,9 +851,24 @@
   background: #eaf2f9;
 }
 
+.status-screening {
+  color: #7a5c00;
+  background: #fdf3d7;
+}
+
+.status-test {
+  color: #9c4a7a;
+  background: #fbeaf3;
+}
+
 .status-interview {
   color: #ad6d43;
   background: #fcf0e5;
+}
+
+.status-answered {
+  color: #2f6f6a;
+  background: #e2f2f0;
 }
 
 .status-offer {
@@ -2524,9 +2539,24 @@ textarea:focus-visible,
   background: #1c2c47;
 }
 
+.status-screening {
+  color: #f2d98c;
+  background: #3a3319;
+}
+
+.status-test {
+  color: #f2a9cd;
+  background: #3d2233;
+}
+
 .status-interview {
   color: #f5b98d;
   background: #3a2a1c;
+}
+
+.status-answered {
+  color: #8fd8d2;
+  background: #173a38;
 }
 
 .status-offer {
@@ -4169,4 +4199,46 @@ textarea {
 
 .study-plan-actions button {
   min-height: 44px;
+}
+
+
+/* Incrementos: alerta de vagas novas, score explicado, perfil público */
+.new-compatible-section {
+  border: 2px solid var(--accent, #7c5cd6);
+  border-radius: 18px;
+  padding: 20px;
+  margin: 20px 0;
+  background: linear-gradient(135deg, rgba(124, 92, 214, 0.12), rgba(124, 92, 214, 0.03));
+}
+.new-compatible-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: end;
+  margin: 12px 0;
+}
+.match-explanation {
+  margin-top: 8px;
+  font-size: 0.92rem;
+}
+.match-explanation summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.match-explanation ul {
+  margin: 8px 0 4px;
+  padding-left: 20px;
+}
+.public-profile-card {
+  border: 1px solid var(--border, #ddd);
+  border-radius: 18px;
+  padding: 20px;
+  margin-top: 24px;
+}
+.public-profile-link {
+  word-break: break-all;
+  font-size: 0.9rem;
+}
+@media (max-width: 640px) {
+  .new-compatible-section, .public-profile-card { padding: 16px; }
 }

@@ -85,7 +85,10 @@ export function getSearchStats(
   const byStatus: Record<ApplicationStatusId, number> = {
     saved: 0,
     applied: 0,
+    screening: 0,
+    test: 0,
     interview: 0,
+    answered: 0,
     offer: 0,
     closed: 0,
   }

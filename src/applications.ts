@@ -25,7 +25,10 @@ export const STORAGE_KEY = 'trilha-de-vagas.applications.v1'
 export const APPLICATION_STATUSES: ApplicationStatus[] = [
   { id: 'saved', label: 'Para me candidatar' },
   { id: 'applied', label: 'Candidatura enviada' },
+  { id: 'screening', label: 'Em análise' },
+  { id: 'test', label: 'Teste' },
   { id: 'interview', label: 'Entrevista' },
+  { id: 'answered', label: 'Resposta recebida' },
   { id: 'offer', label: 'Oferta' },
   { id: 'closed', label: 'Encerrada' },
 ]
@@ -317,7 +320,7 @@ export function getDashboardStats(
   return applications.reduce(
     (stats, application) => {
       if (application.status === 'saved') stats.saved += 1
-      if (['applied', 'interview'].includes(application.status)) {
+      if (['applied', 'screening', 'test', 'interview'].includes(application.status)) {
         stats.active += 1
       }
       if (application.status === 'interview') stats.interviews += 1
