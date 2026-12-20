@@ -4480,3 +4480,24 @@ input:focus, select:focus, textarea:focus {
     transition: none;
   }
 }
+
+/* IA local: bloco de status, leitura de currículo, sugestões e cursos.
+   Mesmo grafite+violeta do redesign, com foco visível herdado. */
+.local-ai-status {
+  border: 1px solid rgb(167 139 250 / 45%);
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgb(124 58 237 / 16%), rgb(76 29 149 / 8%));
+  padding: 14px 16px;
+  margin: 12px 0;
+}
+.local-ai-status progress { width: 100%; accent-color: #8b5cf6; }
+.extracted-profile, .search-suggestions, .course-recommendations {
+  border: 1px solid rgb(167 139 250 / 35%);
+  border-radius: 16px;
+  padding: 14px 16px;
+  margin: 12px 0;
+}
+.search-suggestions li, .course-recommendations li {
+  display: grid; gap: 4px; margin-bottom: 12px;
+}
+.search-suggestions li span, .course-recommendations li span { opacity: .85; }
