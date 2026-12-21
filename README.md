@@ -54,6 +54,7 @@ Tudo em um só lugar: busca, perfil, candidaturas e acompanhamento, com os dados
 - Linha do tempo da candidatura: cada oportunidade registra eventos com data (criação, mudanças de status e anotações manuais) no próprio cartão. Candidaturas antigas ganham o evento inicial a partir das datas existentes, e a linha do tempo vai junto no backup.
 - Exportar candidaturas em CSV: planilha com empresa, cargo, status, data, link, compatibilidade e anotações.
 - Meta semanal de candidaturas: defina quantas candidaturas quer fazer por semana e acompanhe a barra de progresso da semana atual.
+- Modo demonstração em [`/demo`](https://match-vagas-tau.vercel.app/demo): perfil, vagas, empresas e candidaturas fictícias, claramente rotuladas como exemplo, para conhecer o produto sem montar perfil nem cadastro — pensado também para quem avalia o projeto, como pessoas recrutadoras. As notas de compatibilidade da demonstração são calculadas pelo mesmo motor do app real sobre o perfil fictício (incluindo o caso "sem dados", sem nota inventada). A demonstração vive só na memória da página: não lê nem escreve perfil, currículo ou candidaturas reais, e sair dela descarta qualquer alteração.
 - Salvamento automático no navegador, sem conta ou servidor.
 - Layout responsivo e formulário acessível por teclado.
 
@@ -82,7 +83,7 @@ npm install
 npm run dev
 ```
 
-Para validar o projeto (194 testes automatizados):
+Para validar o projeto (202 testes automatizados):
 
 ```bash
 npm test
@@ -97,7 +98,7 @@ Ao anexar o currículo e confirmar as habilidades sugeridas (ou confirmar a impo
 
 ## Privacidade dos dados
 
-As candidaturas e o perfil (habilidades, cargos desejados e link do LinkedIn) são armazenados no `localStorage` do navegador e não são enviados a um servidor. O backup exportado é um arquivo local da própria pessoa, gerado e lido no navegador; como ele contém candidaturas, perfil e o currículo, guarde-o num lugar seguro e não o compartilhe. O currículo anexado fica no IndexedDB do navegador, também sem sair do aparelho: a leitura do texto, a importação da exportação do LinkedIn e a sugestão de habilidades acontecem localmente. O app não faz login no LinkedIn nem acessa a conta da pessoa. A carta de apresentação, a preparação para entrevista, o alerta de vagas novas, a comparação, a linha do tempo, a exportação em CSV e a meta semanal também são calculados e guardados localmente, sem IA externa. A compatibilidade de cada vaga é calculada localmente, comparando as habilidades reconhecidas no anúncio com as do perfil. Para Arbeitnow, Remote OK, Jobicy, RemoteJobs.org, We Work Remotely e Remotive, o navegador baixa os feeds e compara cargo e localidade localmente. Himalayas, Working Nomads e Jobspresso são baixados pelo endpoint `/api/sources`, que só repassa os feeds públicos dessas fontes, sem receber cargo, localidade ou qualquer dado pessoal. Para a Adzuna, o cargo e a localidade são enviados pelo backend à API oficial para buscar anúncios brasileiros; as credenciais ficam no backend. Os anúncios são vinculados às fontes originais, mas o app não verifica a legitimidade das empresas. Confira a vaga no canal oficial e nunca pague para participar de um processo seletivo.
+As candidaturas e o perfil (habilidades, cargos desejados e link do LinkedIn) são armazenados no `localStorage` do navegador e não são enviados a um servidor. O backup exportado é um arquivo local da própria pessoa, gerado e lido no navegador; como ele contém candidaturas, perfil e o currículo, guarde-o num lugar seguro e não o compartilhe. O currículo anexado fica no IndexedDB do navegador, também sem sair do aparelho: a leitura do texto, a importação da exportação do LinkedIn e a sugestão de habilidades acontecem localmente. O app não faz login no LinkedIn nem acessa a conta da pessoa. A carta de apresentação, a preparação para entrevista, o alerta de vagas novas, a comparação, a linha do tempo, a exportação em CSV e a meta semanal também são calculados e guardados localmente, sem IA externa. A demonstração em `/demo` usa apenas dados fictícios em memória e não acessa o armazenamento do navegador. A compatibilidade de cada vaga é calculada localmente, comparando as habilidades reconhecidas no anúncio com as do perfil. Para Arbeitnow, Remote OK, Jobicy, RemoteJobs.org, We Work Remotely e Remotive, o navegador baixa os feeds e compara cargo e localidade localmente. Himalayas, Working Nomads e Jobspresso são baixados pelo endpoint `/api/sources`, que só repassa os feeds públicos dessas fontes, sem receber cargo, localidade ou qualquer dado pessoal. Para a Adzuna, o cargo e a localidade são enviados pelo backend à API oficial para buscar anúncios brasileiros; as credenciais ficam no backend. Os anúncios são vinculados às fontes originais, mas o app não verifica a legitimidade das empresas. Confira a vaga no canal oficial e nunca pague para participar de um processo seletivo.
 
 ## Acessibilidade
 

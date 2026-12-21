@@ -368,3 +368,343 @@
   background: linear-gradient(135deg, var(--accent-strong), #4c1d95);
   color: #fff; font-weight: 650; text-decoration: none; text-align: center;
 }
+
+/* Demonstração (/demo): mesma identidade clara das páginas públicas.
+   O selo "exemplo fictício" é âmbar suave para se destacar do violeta
+   do produto sem gritar — quem bate o olho precisa separar dado de
+   exemplo de ação real, e o texto do selo faz isso mesmo sem cor. */
+.demo-hero {
+  padding-bottom: 8px;
+}
+
+.demo-banner {
+  border: 1px solid #f0d9a8;
+  background: linear-gradient(180deg, #fffaf0, #ffffff);
+  border-radius: 20px;
+  padding: 26px 24px;
+  box-shadow: 0 18px 44px rgba(30, 33, 64, 0.08);
+  margin-bottom: 12px;
+}
+
+.demo-banner-title {
+  font-size: 1.12rem;
+  font-weight: 700;
+  margin: 0 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.demo-banner p {
+  color: var(--muted);
+  line-height: 1.65;
+  margin: 0 0 18px;
+  max-width: 760px;
+}
+
+.demo-banner strong {
+  color: var(--ink);
+}
+
+.demo-badge {
+  display: inline-block;
+  border: 1px solid #e5c476;
+  background: #fdf3d7;
+  color: #7a5410;
+  border-radius: 999px;
+  padding: 3px 11px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.demo-section {
+  margin-top: 52px;
+}
+
+.demo-section h2 {
+  font-size: clamp(1.4rem, 3vw, 1.8rem);
+  letter-spacing: -0.01em;
+  margin: 0 0 8px;
+}
+
+.demo-section-lead {
+  color: var(--muted);
+  line-height: 1.65;
+  max-width: 720px;
+  margin: 0 0 22px;
+}
+
+.demo-card {
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--surface-elevated), var(--surface));
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: 0 18px 44px rgba(30, 33, 64, 0.08);
+}
+
+.demo-card h3 {
+  font-size: 1.08rem;
+  margin: 0 0 6px;
+}
+
+.demo-card-meta {
+  color: var(--muted);
+  margin: 0 0 12px;
+  line-height: 1.55;
+}
+
+.demo-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 14px 0 0;
+}
+
+.demo-chips li {
+  border: 1px solid var(--line);
+  background: var(--surface-inset);
+  border-radius: 999px;
+  padding: 6px 13px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.demo-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  list-style: none;
+  padding: 0;
+  margin: 18px 0 0;
+}
+
+.demo-stats li {
+  border: 1px solid var(--line);
+  background: #ffffff;
+  border-radius: 999px;
+  padding: 8px 15px;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.demo-stats strong {
+  color: var(--ink);
+}
+
+.demo-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.demo-filter {
+  border: 1px solid var(--line);
+  background: #ffffff;
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 9px 16px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+.demo-filter:hover {
+  color: var(--ink);
+}
+
+.demo-filter-active {
+  background: linear-gradient(135deg, var(--accent-strong), #4c1d95);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.demo-filter-summary {
+  color: var(--muted);
+  margin: 0 0 16px;
+  min-height: 1.4em;
+}
+
+/* Aviso de ação da demonstração: sem altura reservada, para não abrir
+   um vão vazio antes da primeira interação. */
+.demo-notice {
+  color: var(--muted);
+  margin: 0 0 16px;
+}
+
+.demo-notice:empty {
+  margin: 0;
+}
+
+.demo-jobs,
+.demo-applications {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 18px;
+}
+
+.demo-job {
+  display: flex;
+  flex-direction: column;
+}
+
+.demo-job-topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 0.88rem;
+  margin: 0 0 14px;
+}
+
+.demo-job-description {
+  color: var(--muted);
+  line-height: 1.6;
+  margin: 0 0 14px;
+}
+
+.demo-match-block {
+  margin-bottom: 16px;
+}
+
+.demo-match {
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-weight: 700;
+  margin: 0 0 10px;
+  line-height: 1.45;
+}
+
+/* Faixas com fundo suave e texto escuro da mesma família: contraste
+   AA sobre o cartão branco, e o símbolo + texto carregam o sentido
+   para quem não distingue as cores. */
+.demo-match-high {
+  background: #e7f6ec;
+  color: #14632f;
+}
+
+.demo-match-medium {
+  background: #fdf3d7;
+  color: #7a5410;
+}
+
+.demo-match-low {
+  background: #fdecec;
+  color: #8f1d1d;
+}
+
+.demo-match-unknown {
+  background: var(--surface-inset);
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.demo-match-details {
+  color: var(--muted);
+  line-height: 1.55;
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+}
+
+.demo-match-details strong {
+  color: var(--ink);
+}
+
+.demo-match-explanation summary {
+  color: var(--purple);
+  font-weight: 600;
+  cursor: pointer;
+  padding: 6px 0;
+}
+
+.demo-match-explanation p,
+.demo-match-explanation li {
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.demo-track-button {
+  margin-top: auto;
+  border: 1px solid var(--line);
+  background: #ffffff;
+  color: var(--purple);
+  border-radius: 12px;
+  padding: 12px 16px;
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 48px;
+}
+
+.demo-track-button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.demo-track-button:disabled {
+  color: var(--muted);
+  background: var(--surface-inset);
+  cursor: default;
+}
+
+.demo-next-step {
+  color: var(--muted);
+  line-height: 1.55;
+  margin: 0 0 14px;
+}
+
+.demo-next-step strong {
+  color: var(--ink);
+}
+
+.demo-status-control {
+  display: grid;
+  gap: 7px;
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.demo-status-control select {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--ink);
+  padding: 11px 12px;
+  min-height: 48px;
+  width: 100%;
+}
+
+.demo-study-plan {
+  margin: 0;
+  padding-left: 24px;
+  display: grid;
+  gap: 10px;
+  color: var(--muted);
+  line-height: 1.6;
+  max-width: 720px;
+}
+
+.demo-study-plan strong {
+  color: var(--ink);
+}
+
+.demo-exit {
+  margin-top: 56px;
+}
+
+@media (max-width: 640px) {
+  .demo-banner,
+  .demo-card {
+    padding: 20px 18px;
+  }
+
+  .demo-section {
+    margin-top: 40px;
+  }
+}

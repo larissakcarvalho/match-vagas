@@ -15,6 +15,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
           Match Vagas
         </Link>
         <nav className="site-nav" aria-label="Páginas do Match Vagas">
+          <Link href="/demo">Demonstração</Link>
           <Link href="/como-funciona">Como funciona</Link>
           <Link href="/privacidade">Privacidade</Link>
           <Link className="site-nav-cta" href="/app">
@@ -29,6 +30,8 @@ export function SiteShell({ children }: { children: ReactNode }) {
           <a href="https://github.com/larissakcarvalho">Larissa Carvalho</a>
         </span>
         <span>
+          <Link href="/demo">Demonstração</Link>
+          {' · '}
           <Link href="/como-funciona">Como funciona</Link>
           {' · '}
           <Link href="/privacidade">Privacidade</Link>

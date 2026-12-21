@@ -52,6 +52,9 @@ export default function HomePage() {
           <Link className="site-button" href="/app">
             Buscar vagas agora
           </Link>
+          <Link className="site-button-secondary" href="/demo">
+            Ver demonstração
+          </Link>
           <Link className="site-button-secondary" href="/como-funciona">
             Como funciona
           </Link>
@@ -120,9 +123,14 @@ export default function HomePage() {
           Monte seu perfil em minutos, busque nas 14 fontes e deixe a
           compatibilidade separar o que vale a sua candidatura.
         </p>
-        <Link className="site-button" href="/app">
-          Abrir o Match Vagas
-        </Link>
+        <div className="site-actions">
+          <Link className="site-button" href="/app">
+            Abrir o Match Vagas
+          </Link>
+          <Link className="site-button-secondary" href="/demo">
+            Ver a demonstração com dados fictícios
+          </Link>
+        </div>
       </section>
     </SiteShell>
   )
