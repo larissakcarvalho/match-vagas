@@ -13,6 +13,16 @@
 // Agregadores de vagas ficam fora de propósito: a vaga vem da página
 // oficial da empresa, com link direto para ela.
 import type { ApiRequest, ApiResponse, Fetcher } from './sources.ts'
+import { dentroDoLimite, lerTextoComLimite } from './_protecao.ts'
+
+// Teto do corpo de cada ATS/página de carreiras (listagens reais têm
+// no máximo alguns MB); acima disso a empresa volta como erro parcial.
+const MAX_UPSTREAM_BYTES = 5 * 1024 * 1024
+// A resposta junta 24 empresas e é igual para todo mundo: 30 min de
+// cache compartilhado (e mais 1 h servindo a cópia enquanto renova)
+// evita disparar as 24 consultas a cada visitante.
+const CACHE_SUCESSO =
+  'public, s-maxage=1800, stale-while-revalidate=3600'
 
 const REQUEST_TIMEOUT = 12000
 // Consultar 24 empresas de uma vez seria abuso com os ATS e risco de
@@ -320,10 +330,13 @@ async function loadCompany(
     if (!response.ok) {
       throw new Error(`respondeu com o código ${response.status}`)
     }
+    const corpo = await lerTextoComLimite(
+      response,
+      MAX_UPSTREAM_BYTES,
+      upstream.responseType === 'text' ? 'texto' : 'json',
+    )
     const payload =
-      upstream.responseType === 'text'
-        ? await response.text()
-        : await response.json()
+      upstream.responseType === 'text' ? corpo : JSON.parse(corpo)
     return {
       id: company.id,
       name: company.name,
@@ -350,10 +363,15 @@ async function loadCompany(
   }
 }
 
-function respond(response: ApiResponse, status: number, payload: unknown): void {
+function respond(
+  response: ApiResponse,
+  status: number,
+  payload: unknown,
+  cache = 'no-store',
+): void {
   response.statusCode = status
   response.setHeader('Content-Type', 'application/json; charset=utf-8')
-  response.setHeader('Cache-Control', 'no-store')
+  response.setHeader('Cache-Control', cache)
   response.end(JSON.stringify(payload))
 }
 
@@ -372,6 +390,9 @@ export async function handleCompaniesRequest(
     respond(response, 405, { error: 'Método não permitido.' })
     return
   }
+  // Limite por IP: cada chamada sem cache dispara 24 consultas
+  // externas, então o teto aqui é o mais apertado dos endpoints.
+  if (!dentroDoLimite(request, response, 'companies', 20)) return
   if (typeof fetcher !== 'function') {
     respond(response, 503, {
       error: 'O backend não pode consultar as empresas.',
@@ -387,7 +408,10 @@ export async function handleCompaniesRequest(
     )
   }
 
-  respond(response, 200, { companies })
+  // Só guarda no cache compartilhado se todas as empresas responderam:
+  // falha parcial transitória não pode ficar congelada por 30 min.
+  const completo = companies.every((company) => company.status === 'loaded')
+  respond(response, 200, { companies }, completo ? CACHE_SUCESSO : 'no-store')
 }
 
 export default handleCompaniesRequest

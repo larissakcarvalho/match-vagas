@@ -1,5 +1,5 @@
 // Proxy serverless da Adzuna Brasil (função em api/, executada na Vercel
-// em produção e pelo plugin do vite.config.js em desenvolvimento).
+// em produção).
 //
 // Por que existe: a Adzuna exige app_id/app_key, e chave secreta nunca pode
 // ir para o navegador (qualquer pessoa a leria no código da página e
@@ -7,16 +7,25 @@
 // só esta função, no servidor, acrescenta as credenciais das variáveis de
 // ambiente ADZUNA_APP_ID/ADZUNA_APP_KEY. Nenhum dado do perfil ou do
 // currículo passa por aqui — só cargo e local digitados na busca.
+import { dentroDoLimite, lerTextoComLimite } from './_protecao.ts'
+
 const ADZUNA_API_URL = 'https://api.adzuna.com/v1/api/jobs/br/search/1'
 const REQUEST_TIMEOUT = 12000
+// Teto do corpo da resposta da Adzuna (50 vagas cabem folgadas).
+const MAX_UPSTREAM_BYTES = 5 * 1024 * 1024
+// Sucesso fica 10 min no cache compartilhado por URL (cargo+local):
+// buscas repetidas do mesmo cargo não gastam a cota da chave de novo.
+const CACHE_SUCESSO =
+  'public, s-maxage=600, stale-while-revalidate=1800'
 
 // Requisição/resposta no formato mínimo que o handler usa. Na Vercel e
-// no middleware do Vite são os objetos do Node (IncomingMessage e
+// na Vercel são os objetos do Node (IncomingMessage e
 // ServerResponse), que satisfazem estes tipos; declarar o mínimo aqui
 // evita depender de @types/node ou @vercel/node só para tipar a função.
 export interface ApiRequest {
   method?: string
   url?: string
+  headers?: Record<string, string | string[] | undefined>
 }
 
 export interface ApiResponse {
@@ -30,6 +39,8 @@ export interface ApiResponse {
 export interface UpstreamResponse {
   ok: boolean
   status: number
+  headers?: { get(name: string): string | null }
+  body?: { getReader(): unknown } | null
   json(): Promise<unknown>
   text(): Promise<string>
 }
@@ -60,12 +71,17 @@ function runtimeEnv(): AdzunaEnv {
   return runtime.process?.env ?? {}
 }
 
-// Resposta JSON sempre com no-store: resultado de busca é dado do momento
-// e não deve ficar em cache de navegador/proxy reaproveitando vaga velha.
-function respond(response: ApiResponse, status: number, payload: unknown): void {
+// Erro sempre com no-store; sucesso usa o cache compartilhado curto
+// (CACHE_SUCESSO) para não gastar cota repetindo a mesma busca.
+function respond(
+  response: ApiResponse,
+  status: number,
+  payload: unknown,
+  cache = 'no-store',
+): void {
   response.statusCode = status
   response.setHeader('Content-Type', 'application/json; charset=utf-8')
-  response.setHeader('Cache-Control', 'no-store')
+  response.setHeader('Cache-Control', cache)
   response.end(JSON.stringify(payload))
 }
 
@@ -89,6 +105,10 @@ export async function handleAdzunaRequest(
     respond(response, 405, { error: 'Método não permitido.' })
     return
   }
+
+  // Limite por IP antes de gastar cota da chave (30/min é muito acima
+  // do uso real de uma pessoa buscando vagas).
+  if (!dentroDoLimite(request, response, 'adzuna', 30)) return
 
   const params = new URL(request.url || '/', 'http://localhost').searchParams
   const query = (params.get('query') || '').trim()
@@ -143,15 +163,15 @@ export async function handleAdzunaRequest(
       return
     }
 
-    const payload = (await upstream.json()) as {
-      results?: unknown
-    } | null
+    const payload = JSON.parse(
+      await lerTextoComLimite(upstream, MAX_UPSTREAM_BYTES, 'json'),
+    ) as { results?: unknown } | null
     if (!Array.isArray(payload?.results)) {
       respond(response, 502, { error: 'A resposta da Adzuna é inválida.' })
       return
     }
 
-    respond(response, 200, payload)
+    respond(response, 200, payload, CACHE_SUCESSO)
   } catch (error) {
     const aborted =
       (error as { name?: unknown } | null)?.name === 'AbortError'

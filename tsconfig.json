@@ -9,11 +9,11 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    // JSX com o runtime automático do React (sem importar React em cada
-    // arquivo), igual ao que o plugin do Vite já fazia com o .jsx.
+    // JSX com o runtime automático do React (sem importar React em
+    // cada arquivo).
     "jsx": "react-jsx",
     // Os imports entre módulos usam a extensão real (.ts/.tsx) porque os
-    // testes rodam direto no Node, sem bundler; o Vite resolve igual.
+    // testes rodam direto no Node, sem bundler.
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "strict": true,

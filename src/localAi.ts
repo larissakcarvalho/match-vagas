@@ -25,6 +25,11 @@ import { getSkillLabel, normalizeSkillName, normalizeText } from './skills.ts'
 import type { Job, MatchResult, Profile } from './types.ts'
 
 export const LOCAL_AI_MODEL_ID = 'onnx-community/Qwen2.5-0.5B-Instruct'
+// Revisão (commit) fixada do repositório do modelo no Hugging Face:
+// sem isso, se o repositório mudar, o app baixa outra coisa sem deploy
+// novo. Atualizar é trocar este hash de propósito, conferindo o modelo.
+export const LOCAL_AI_MODEL_REVISION =
+  '22942cb7d7ba4cc81bb4673549ca4d4614469b5e'
 export const LOCAL_AI_MODEL_NAME = 'Qwen2.5-0.5B-Instruct'
 export const LOCAL_AI_DOWNLOAD_MB = 460
 

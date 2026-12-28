@@ -62,8 +62,17 @@ export function encodePublicProfile(profile: PublicProfile): string {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
+// Teto do link codificado: um perfil legítimo (nome, cargo, até 30
+// habilidades e 5 links, já cortados na normalização) cabe em poucos
+// KB. Sem teto, um link gigante faria atob/JSON.parse de qualquer
+// tamanho e travaria a aba de quem abre.
+const MAX_ENCODED_LENGTH = 8192
+
 export function decodePublicProfile(encoded: string): PublicProfile {
   try {
+    if (typeof encoded !== 'string' || encoded.length > MAX_ENCODED_LENGTH) {
+      return normalizePublicProfile(null)
+    }
     const base64 = encoded.replace(/-/g, '+').replace(/_/g, '/')
     const binary = atob(base64)
     const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0))
