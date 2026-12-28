@@ -12,6 +12,7 @@
 
 import {
   LOCAL_AI_MODEL_ID,
+  LOCAL_AI_MODEL_REVISION,
   aggregateDownloadProgress,
   type AiMessage,
   type DownloadProgressItem,
@@ -58,6 +59,8 @@ export async function loadLocalAi(
         'text-generation',
         LOCAL_AI_MODEL_ID,
         {
+          // Revisão fixada: download reproduzível do mesmo modelo.
+          revision: LOCAL_AI_MODEL_REVISION,
           device: 'webgpu',
           dtype: 'q4f16',
           progress_callback: (item: DownloadProgressItem & { status?: string }) => {

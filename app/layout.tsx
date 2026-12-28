@@ -5,6 +5,7 @@
 // cada página pública sobrescreve título e descrição próprios.
 import type { Metadata, Viewport } from 'next'
 import type { ReactNode } from 'react'
+import RegistrarServiceWorker from './_components/registrar-sw'
 import '../src/index.css'
 import './site.css'
 
@@ -68,7 +69,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="pt-BR">
-      <body>{children}</body>
+      <body>
+        <RegistrarServiceWorker />
+        {children}
+      </body>
     </html>
   )
 }

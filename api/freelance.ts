@@ -38,6 +38,16 @@
 // valor quando o anúncio o declara explicitamente; no resto é
 // "Orçamento a combinar", nunca um número inventado.
 import type { ApiRequest, ApiResponse, Fetcher } from './sources.ts'
+import { dentroDoLimite, lerTextoComLimite } from './_protecao.ts'
+
+// Teto do corpo de cada listagem pública lida (HTML real tem no
+// máximo alguns MB); acima disso a fonte volta como erro.
+const MAX_UPSTREAM_BYTES = 5 * 1024 * 1024
+// Sucesso fica 10 min no cache compartilhado por URL (fonte+palavra-
+// chave): listagem pública igual para todo mundo, sem repetir a
+// leitura externa a cada visitante.
+const CACHE_SUCESSO =
+  'public, s-maxage=600, stale-while-revalidate=1800'
 
 const REQUEST_TIMEOUT = 12000
 const LISTING_URL = 'https://www.99freelas.com.br/projects'
@@ -307,10 +317,15 @@ export function extractGuruProjects(html: string): FreelanceProject[] {
   return projects
 }
 
-function respond(response: ApiResponse, status: number, payload: unknown): void {
+function respond(
+  response: ApiResponse,
+  status: number,
+  payload: unknown,
+  cache = 'no-store',
+): void {
   response.statusCode = status
   response.setHeader('Content-Type', 'application/json; charset=utf-8')
-  response.setHeader('Cache-Control', 'no-store')
+  response.setHeader('Cache-Control', cache)
   response.end(JSON.stringify(payload))
 }
 
@@ -336,6 +351,9 @@ export async function handleFreelanceRequest(
     respond(response, 405, { error: 'Método não permitido.' })
     return
   }
+
+  // Limite por IP antes de ler as listagens externas.
+  if (!dentroDoLimite(request, response, 'freelance', 30)) return
 
   const params = new URL(request.url || '/', 'http://localhost').searchParams
   const source = params.get('source') === 'guru' ? 'guru' : '99freelas'
@@ -363,7 +381,9 @@ export async function handleFreelanceRequest(
           if (!upstream.ok) {
             throw new Error(`código ${upstream.status}`)
           }
-          return extractGuruProjects(await upstream.text())
+          return extractGuruProjects(
+            await lerTextoComLimite(upstream, MAX_UPSTREAM_BYTES),
+          )
         }),
       )
       const loaded = pages.filter(
@@ -388,7 +408,13 @@ export async function handleFreelanceRequest(
       for (const page of loaded) {
         for (const project of page.value) byId.set(project.id, project)
       }
-      respond(response, 200, { projects: [...byId.values()] })
+      // Cache só com todas as categorias lidas; parcial não congela.
+      respond(
+        response,
+        200,
+        { projects: [...byId.values()] },
+        loaded.length === pages.length ? CACHE_SUCESSO : 'no-store',
+      )
       return
     }
 
@@ -408,8 +434,10 @@ export async function handleFreelanceRequest(
       return
     }
 
-    const projects = extractFreelanceProjects(await upstream.text())
-    respond(response, 200, { projects })
+    const projects = extractFreelanceProjects(
+      await lerTextoComLimite(upstream, MAX_UPSTREAM_BYTES),
+    )
+    respond(response, 200, { projects }, CACHE_SUCESSO)
   } catch (error) {
     const aborted =
       (error as { name?: unknown } | null)?.name === 'AbortError'

@@ -104,7 +104,7 @@
   gap: 9px;
   margin: 0 0 16px;
   color: var(--purple);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 1.25px;
 }
@@ -264,7 +264,7 @@
 .online-search-safety {
   margin: 14px 0 0;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.6;
 }
 
@@ -328,7 +328,7 @@
   border-radius: 8px;
   background: #faf9fd;
   color: #66677b;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.5;
 }
 
@@ -395,7 +395,7 @@
   align-items: center;
   gap: 6px;
   color: #65559b;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 750;
   text-decoration: none;
 }
@@ -408,7 +408,7 @@
 
 .job-result-topline time {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11px;
   white-space: nowrap;
 }
 
@@ -444,7 +444,7 @@
   border-radius: 99px;
   background: #f3f1f8;
   color: #66617b;
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.2;
 }
 
@@ -479,7 +479,7 @@
   color: #554784;
   cursor: pointer;
   font: inherit;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -546,7 +546,7 @@
   margin-top: 18px;
   padding-top: 13px;
   border-top: 1px solid #efedf4;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.6;
 }
 
@@ -644,7 +644,7 @@
 
 .section-heading .eyebrow {
   margin-bottom: 7px;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .section-heading h2,
@@ -760,7 +760,7 @@
   border-radius: 6px;
   background: #fff;
   color: #7466a3;
-  font-size: 10px;
+  font-size: 11px;
   box-sizing: border-box;
 }
 
@@ -837,7 +837,7 @@
   min-height: 25px;
   padding: 0 9px;
   border-radius: 7px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 680;
 }
 
@@ -888,7 +888,7 @@
   gap: 13px;
   margin-top: 11px;
   color: #88899a;
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .application-meta > span,
@@ -1021,7 +1021,7 @@
   padding: 19px 0 27px;
   border-top: 1px solid var(--line);
   color: #9292a1;
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .application-dialog {
@@ -1056,7 +1056,7 @@
 
 .dialog-heading .eyebrow {
   margin-bottom: 7px;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .dialog-heading h2 {
@@ -1498,7 +1498,7 @@ a:focus-visible {
   margin: 0;
   padding: 0 9px;
   border-radius: 7px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
 }
 
@@ -1626,7 +1626,7 @@ a:focus-visible {
   .status-pill {
     min-height: 23px;
     padding: 0 7px;
-    font-size: 9px;
+    font-size: 11px;
   }
 
   .application-actions {
@@ -1651,7 +1651,7 @@ a:focus-visible {
 
   .save-indicator {
     max-width: 142px;
-    font-size: 10px;
+    font-size: 11px;
   }
 
   .hero {

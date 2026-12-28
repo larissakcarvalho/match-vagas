@@ -37,3 +37,12 @@ test('link adulterado vira perfil vazio', () => {
     links: [],
   })
 })
+
+test('link gigante é recusado antes de decodificar', () => {
+  assert.deepEqual(decodePublicProfile('A'.repeat(100_000)), {
+    name: '',
+    headline: '',
+    skills: [],
+    links: [],
+  })
+})

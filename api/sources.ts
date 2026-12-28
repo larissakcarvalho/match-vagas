@@ -1,14 +1,25 @@
 // Proxy das fontes remotas sem CORS liberado para o navegador (Himalayas,
 // Working Nomads e Jobspresso). Só repassa feeds públicos de uma lista fixa de fontes,
 // sem chave e sem receber dados da pessoa usuária.
+import { dentroDoLimite, lerTextoComLimite } from './_protecao.ts'
+
 const REQUEST_TIMEOUT = 12000
+// Teto do corpo de cada feed: os feeds reais têm no máximo alguns MB;
+// acima disso é feed inflado/comprometido e a leitura para (502).
+const MAX_UPSTREAM_BYTES = 10 * 1024 * 1024
+// Sucesso pode ficar 10 min no cache compartilhado do CDN (e mais 30
+// min servindo a cópia enquanto renova): é dado público igual para todo
+// mundo, e isso evita repetir a consulta externa a cada visitante.
+const CACHE_SUCESSO =
+  'public, s-maxage=600, stale-while-revalidate=1800'
 
 // Requisição/resposta no formato mínimo que o handler usa (objetos do
-// Node na Vercel e no middleware do Vite). Declarar o mínimo aqui evita
+// Node na Vercel). Declarar o mínimo aqui evita
 // depender de @types/node ou @vercel/node só para tipar a função.
 export interface ApiRequest {
   method?: string
   url?: string
+  headers?: Record<string, string | string[] | undefined>
 }
 
 export interface ApiResponse {
@@ -22,6 +33,8 @@ export interface ApiResponse {
 export interface UpstreamResponse {
   ok: boolean
   status: number
+  headers?: { get(name: string): string | null }
+  body?: { getReader(): unknown } | null
   json(): Promise<unknown>
   text(): Promise<string>
 }
@@ -72,10 +85,17 @@ const UPSTREAM_SOURCES: Record<string, UpstreamSource> = {
   },
 }
 
-function respond(response: ApiResponse, status: number, payload: unknown): void {
+// Erro nunca fica em cache (a próxima tentativa tem que consultar de
+// novo); sucesso usa o cache compartilhado, salvo pedido contrário.
+function respond(
+  response: ApiResponse,
+  status: number,
+  payload: unknown,
+  cache = 'no-store',
+): void {
   response.statusCode = status
   response.setHeader('Content-Type', 'application/json; charset=utf-8')
-  response.setHeader('Cache-Control', 'no-store')
+  response.setHeader('Cache-Control', cache)
   response.end(JSON.stringify(payload))
 }
 
@@ -98,6 +118,10 @@ export async function handleSourcesRequest(
     respond(response, 405, { error: 'Método não permitido.' })
     return
   }
+
+  // Limite por IP antes de qualquer consulta externa (60/min é muito
+  // acima do uso real: o app busca uma vez e guarda 30 min no navegador).
+  if (!dentroDoLimite(request, response, 'sources', 60)) return
 
   const params = new URL(request.url || '/', 'http://localhost').searchParams
   const source = UPSTREAM_SOURCES[params.get('source') ?? '']
@@ -134,10 +158,13 @@ export async function handleSourcesRequest(
       return
     }
 
+    const corpo = await lerTextoComLimite(
+      upstream,
+      MAX_UPSTREAM_BYTES,
+      source.responseType === 'text' ? 'texto' : 'json',
+    )
     const payload: unknown =
-      source.responseType === 'text'
-        ? await upstream.text()
-        : await upstream.json()
+      source.responseType === 'text' ? corpo : JSON.parse(corpo)
     if (!source.isValid(payload)) {
       respond(response, 502, {
         error: `A resposta da ${source.name} é inválida.`,
@@ -151,13 +178,13 @@ export async function handleSourcesRequest(
         'Content-Type',
         'application/rss+xml; charset=utf-8',
       )
-      response.setHeader('Cache-Control', 'no-store')
+      response.setHeader('Cache-Control', CACHE_SUCESSO)
       // isValid já conferiu que o corpo do feed é texto (XML).
       response.end(payload as string)
       return
     }
 
-    respond(response, 200, payload)
+    respond(response, 200, payload, CACHE_SUCESSO)
   } catch (error) {
     const aborted =
       (error as { name?: unknown } | null)?.name === 'AbortError'
