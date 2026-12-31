@@ -83,7 +83,7 @@ npm install
 npm run dev
 ```
 
-Para validar o projeto (211 testes automatizados; os mesmos rodam no CI a cada push na `main` e em todo PR — `.github/workflows/ci.yml` —, junto com typecheck, lint e build):
+Para validar o projeto (210 testes automatizados, junto com typecheck, lint e build):
 
 ```bash
 npm test
