@@ -83,7 +83,7 @@ npm install
 npm run dev
 ```
 
-Para validar o projeto (207 testes automatizados; os mesmos rodam no CI a cada push/PR, junto com typecheck, lint e build):
+Para validar o projeto (210 testes automatizados, junto com typecheck, lint e build):
 
 ```bash
 npm test

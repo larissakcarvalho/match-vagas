@@ -104,7 +104,7 @@
   gap: 9px;
   margin: 0 0 16px;
   color: var(--purple);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 1.25px;
 }
@@ -264,7 +264,7 @@
 .online-search-safety {
   margin: 14px 0 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.6;
 }
 
@@ -310,7 +310,7 @@
   border-radius: 99px;
   background: #f0eef9;
   color: #65559b;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -328,7 +328,7 @@
   border-radius: 8px;
   background: #faf9fd;
   color: #66677b;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -395,7 +395,7 @@
   align-items: center;
   gap: 6px;
   color: #65559b;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 750;
   text-decoration: none;
 }
@@ -408,7 +408,7 @@
 
 .job-result-topline time {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -435,7 +435,7 @@
   gap: 7px;
   margin-top: 13px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .job-tag {
@@ -444,7 +444,7 @@
   border-radius: 99px;
   background: #f3f1f8;
   color: #66617b;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.2;
 }
 
@@ -458,7 +458,7 @@
 }
 
 .job-open-link {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .job-open-link:hover,
@@ -479,7 +479,7 @@
   color: #554784;
   cursor: pointer;
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -546,7 +546,7 @@
   margin-top: 18px;
   padding-top: 13px;
   border-top: 1px solid #efedf4;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.6;
 }
 
@@ -644,7 +644,7 @@
 
 .section-heading .eyebrow {
   margin-bottom: 7px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .section-heading h2,
@@ -737,7 +737,7 @@
   color: #77788b;
   cursor: pointer;
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 620;
 }
 
@@ -760,7 +760,7 @@
   border-radius: 6px;
   background: #fff;
   color: #7466a3;
-  font-size: 11px;
+  font-size: 12px;
   box-sizing: border-box;
 }
 
@@ -837,7 +837,7 @@
   min-height: 25px;
   padding: 0 9px;
   border-radius: 7px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 680;
 }
 
@@ -888,7 +888,7 @@
   gap: 13px;
   margin-top: 11px;
   color: #88899a;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .application-meta > span,
@@ -919,7 +919,7 @@
   border-radius: 0 7px 7px 0;
   background: #faf9fc;
   color: #6f7080;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.55;
   white-space: pre-wrap;
 }
@@ -930,7 +930,7 @@
   gap: 6px;
   margin: 10px 0 0;
   color: #6f7080;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.55;
 }
 
@@ -1021,7 +1021,7 @@
   padding: 19px 0 27px;
   border-top: 1px solid var(--line);
   color: #9292a1;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .application-dialog {
@@ -1056,7 +1056,7 @@
 
 .dialog-heading .eyebrow {
   margin-bottom: 7px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .dialog-heading h2 {
@@ -1073,7 +1073,7 @@
   display: grid;
   gap: 7px;
   color: #55576d;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
 }
 
@@ -1254,7 +1254,7 @@ a:focus-visible {
   border-radius: 99px;
   background: #f1ecf8;
   color: #65559b;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
 }
 
@@ -1396,7 +1396,7 @@ a:focus-visible {
 
 .resume-file-info span {
   color: #77788a;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .resume-actions {
@@ -1498,7 +1498,7 @@ a:focus-visible {
   margin: 0;
   padding: 0 9px;
   border-radius: 7px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -1526,7 +1526,7 @@ a:focus-visible {
 .match-details {
   margin: 7px 0 0;
   color: #6f7080;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.55;
 }
 
@@ -1626,7 +1626,7 @@ a:focus-visible {
   .status-pill {
     min-height: 23px;
     padding: 0 7px;
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .application-actions {
@@ -1651,7 +1651,7 @@ a:focus-visible {
 
   .save-indicator {
     max-width: 142px;
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .hero {
@@ -1704,7 +1704,7 @@ a:focus-visible {
   }
 
   .stat-label {
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .section-heading {
@@ -1714,7 +1714,7 @@ a:focus-visible {
   .section-heading > .secondary-button {
     min-height: 36px;
     padding: 0 10px;
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .application-heading {
@@ -1855,7 +1855,7 @@ a:focus-visible {
 }
 
 .eyebrow {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 /* Cartões mais legíveis */
@@ -1880,7 +1880,7 @@ a:focus-visible {
 
 .job-tag {
   padding: 5px 9px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 

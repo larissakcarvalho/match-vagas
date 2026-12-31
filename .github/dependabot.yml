@@ -1,0 +1,14 @@
+# Atualizações de dependência em pull requests pequenos e revisáveis,
+# uma vez por semana — nada é atualizado direto na main sem revisão.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
