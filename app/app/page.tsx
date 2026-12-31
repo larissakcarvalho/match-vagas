@@ -10,6 +10,7 @@
 'use client'
 
 import dynamic from 'next/dynamic'
+import ErrorBoundary from '../../src/ErrorBoundary'
 
 const MatchVagasApp = dynamic(() => import('../../src/App.tsx'), {
   ssr: false,
@@ -21,5 +22,11 @@ const MatchVagasApp = dynamic(() => import('../../src/App.tsx'), {
 })
 
 export default function AppPage() {
-  return <MatchVagasApp />
+  // A fronteira de erro segura uma quebra de renderização da
+  // interface sem derrubar a rota inteira para uma tela branca.
+  return (
+    <ErrorBoundary>
+      <MatchVagasApp />
+    </ErrorBoundary>
+  )
 }
